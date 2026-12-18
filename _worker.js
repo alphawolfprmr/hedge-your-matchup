@@ -444,15 +444,16 @@ async function handleOdds(event, env) {
   let quota = handleOdds_quotaFrom(eventsRes);
 
   const wantedTeams = new Set(players.map((p) => TEAMS[String(p.team || '').toUpperCase()]).filter(Boolean));
-  const relevant = (Array.isArray(events) ? events : []).filter((ev) => {
-    if (!wantedTeams.size) return true;
-    return wantedTeams.has(ev.home_team) || wantedTeams.has(ev.away_team);
-  });
+  const allEvents = Array.isArray(events) ? events : [];
+  const teamMatched = allEvents.filter((ev) => wantedTeams.has(ev.home_team) || wantedTeams.has(ev.away_team));
+  // If any player from a screenshot is missing an NFL team abbreviation (or none matched), search all games.
+  const hasMissingTeam = players.some((p) => !TEAMS[String(p.team || '').toUpperCase()]);
+  const relevant = (!wantedTeams.size || hasMissingTeam || !teamMatched.length) ? allEvents : teamMatched;
 
   const markets = handleOdds_marketsFor(players);
   const bookmakerParam = book && book !== 'best' ? `&bookmakers=${encodeURIComponent(book)}` : '&regions=us';
   const boards = [];
-  for (const ev of relevant.slice(0, 8)) {
+  for (const ev of relevant.slice(0, 16)) {
     const url = `${BASE}/sports/${SPORT}/events/${ev.id}/odds?${bookmakerParam.replace(/^&/, '')}&markets=${markets.join(',')}&oddsFormat=american&apiKey=${encodeURIComponent(apiKey)}`;
     const res = await fetch(url);
     quota = handleOdds_quotaFrom(res) || quota;
