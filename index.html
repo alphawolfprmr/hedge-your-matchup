@@ -753,6 +753,57 @@
     input[type="checkbox"] { accent-color: var(--turf); }
     ::selection { background: rgba(212, 160, 23, 0.35); }
 
+    .shot-review { display: grid; gap: 10px; }
+    .shot-review-card {
+      display: grid;
+      gap: 8px;
+      padding: 10px;
+      border: 1px solid var(--line);
+      background: var(--ink-2);
+    }
+    .shot-review-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .shot-review-head img {
+      width: 44px;
+      height: 44px;
+      object-fit: cover;
+      object-position: top;
+      border: 1px solid var(--line-strong);
+      flex: 0 0 auto;
+    }
+    .shot-review-title { min-width: 0; }
+    .shot-review-title strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .shot-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .shot-pick-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      min-height: 56px;
+      padding: 8px 10px;
+      border: 1px solid var(--line-strong);
+      background: var(--panel-2);
+      color: var(--chalk);
+      text-align: left;
+      cursor: pointer;
+      min-width: 0;
+    }
+    .shot-pick-btn .pick-name { font-weight: 600; overflow-wrap: anywhere; }
+    .shot-pick-btn .pick-meta { color: var(--muted); font-size: 11px; }
+    .shot-pick-btn .pick-tag {
+      font-family: var(--display);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .shot-pick-btn.is-mine { border-color: var(--turf); background: var(--turf-dim); }
+    .shot-pick-btn.is-mine .pick-tag { color: #b7e0c2; }
+    .shot-review-error { color: #f0b7ae; font-size: 12px; }
+    @media (max-width: 420px) {
+      .shot-pick { grid-template-columns: 1fr; }
+      .modal-foot { flex-wrap: wrap; }
+    }
+
     @media (max-width: 980px) {
       .import-grid, .stage, .kpi-strip, .league-grid, .preset-grid, .explain-grid, #parlaySlipSummary, #matchupsView {
         grid-template-columns: 1fr 1fr;
@@ -1092,13 +1143,21 @@
           <span class="spin"></span>
           <span id="screenshotParseStatusText">Analyzing matchup screenshot...</span>
         </div>
+        <div id="screenshotReview" class="shot-review hidden">
+          <div>
+            <span class="field-label" style="margin:0">Which team is yours?</span>
+            <p class="fine" style="margin:4px 0 0">Tap your team on each screenshot. The hedge math counts your team as "You".</p>
+          </div>
+          <div id="screenshotReviewList" class="shot-review"></div>
+        </div>
       </div>
       <div class="modal-foot">
         <label class="whatif" style="margin:0;padding:0;border:0">
           <input id="appendScreenshotsToggle" type="checkbox" checked />
           Append to existing leagues
         </label>
-        <button id="parseScreenshotsBtn" class="btn btn-primary btn-small" type="button" disabled>Analyze &amp; Add Leagues</button>
+        <button id="cancelScreenshotReviewBtn" class="btn btn-ghost btn-small hidden" type="button">Start Over</button>
+        <button id="parseScreenshotsBtn" class="btn btn-primary btn-small" type="button" disabled>Analyze Screenshots</button>
       </div>
     </div>
   </div>
@@ -1202,6 +1261,9 @@
       screenshotParseStatusText: document.getElementById('screenshotParseStatusText'),
       appendScreenshotsToggle: document.getElementById('appendScreenshotsToggle'),
       parseScreenshotsBtn: document.getElementById('parseScreenshotsBtn'),
+      screenshotReview: document.getElementById('screenshotReview'),
+      screenshotReviewList: document.getElementById('screenshotReviewList'),
+      cancelScreenshotReviewBtn: document.getElementById('cancelScreenshotReviewBtn'),
       statusBanner: document.getElementById('statusBanner'),
       leaguesConfigPanel: document.getElementById('leaguesConfigPanel'),
       leaguesConfigGrid: document.getElementById('leaguesConfigGrid'),
@@ -1294,7 +1356,9 @@
       el.demoBtn.addEventListener('click', loadSeanTuckerDemo);
 
       let queuedScreenshotFiles = [];
+      let screenshotReviewItems = null;
       const renderScreenshotQueue = () => {
+        if (screenshotReviewItems) return;
         el.screenshotQueue.classList.toggle('hidden', queuedScreenshotFiles.length === 0);
         el.parseScreenshotsBtn.disabled = queuedScreenshotFiles.length === 0;
         el.screenshotPreviewList.innerHTML = queuedScreenshotFiles.map((file) => `
@@ -1311,10 +1375,20 @@
         renderScreenshotQueue();
       };
 
+      const exitScreenshotReview = () => {
+        screenshotReviewItems = null;
+        el.screenshotReview.classList.add('hidden');
+        el.screenshotReviewList.innerHTML = '';
+        el.cancelScreenshotReviewBtn.classList.add('hidden');
+        el.screenshotDropzone.classList.remove('hidden');
+        el.parseScreenshotsBtn.textContent = 'Analyze Screenshots';
+        renderScreenshotQueue();
+      };
+      el.cancelScreenshotReviewBtn.addEventListener('click', exitScreenshotReview);
       el.openScreenshotModalBtn.addEventListener('click', () => el.screenshotModal.classList.remove('hidden'));
-      el.closeScreenshotModalBtn.addEventListener('click', () => el.screenshotModal.classList.add('hidden'));
+      el.closeScreenshotModalBtn.addEventListener('click', () => { el.screenshotModal.classList.add('hidden'); if (screenshotReviewItems) exitScreenshotReview(); });
       el.screenshotModal.addEventListener('click', (e) => {
-        if (e.target === el.screenshotModal) el.screenshotModal.classList.add('hidden');
+        if (e.target === el.screenshotModal) { el.screenshotModal.classList.add('hidden'); if (screenshotReviewItems) exitScreenshotReview(); }
       });
       el.screenshotFileInput.addEventListener('change', (e) => {
         addFiles(e.target.files);
@@ -1337,11 +1411,61 @@
         if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files);
       });
       el.parseScreenshotsBtn.addEventListener('click', async () => {
+        if (screenshotReviewItems) {
+          const chosen = screenshotReviewItems;
+          queuedScreenshotFiles = [];
+          finishScreenshotImport(chosen);
+          exitScreenshotReview();
+          return;
+        }
         if (queuedScreenshotFiles.length === 0) return;
-        await handleParseScreenshots(queuedScreenshotFiles);
-        queuedScreenshotFiles = [];
-        renderScreenshotQueue();
+        const items = await handleParseScreenshots(queuedScreenshotFiles);
+        if (items && items.length) {
+          screenshotReviewItems = items;
+          renderScreenshotReview(items);
+        } else {
+          renderScreenshotQueue();
+        }
       });
+
+      const renderScreenshotReview = (items) => {
+        el.screenshotDropzone.classList.add('hidden');
+        el.screenshotQueue.classList.add('hidden');
+        el.screenshotReview.classList.remove('hidden');
+        el.cancelScreenshotReviewBtn.classList.remove('hidden');
+        el.parseScreenshotsBtn.disabled = false;
+        el.parseScreenshotsBtn.textContent = items.length > 1 ? 'Add ' + items.length + ' Leagues' : 'Add League';
+        el.screenshotReviewList.innerHTML = items.map((item, idx) => {
+          const pick = (side) => {
+            const t = item.teams[side];
+            const mine = item.mine === side;
+            const count = t.starters.length;
+            const proj = t.proj != null ? 'Proj ' + Number(t.proj).toFixed(1) + ' \u00b7 ' : '';
+            return '<button type="button" class="shot-pick-btn' + (mine ? ' is-mine' : '') + '" data-shot="' + idx + '" data-side="' + side + '" aria-pressed="' + mine + '">'
+              + '<span class="pick-tag">' + (mine ? 'Your team' : 'Opponent') + '</span>'
+              + '<span class="pick-name">' + escapeHtmlShot(t.name || (side === 0 ? 'Team 1' : 'Team 2')) + '</span>'
+              + '<span class="pick-meta">' + proj + count + ' starter' + (count === 1 ? '' : 's') + '</span>'
+              + '</button>';
+          };
+          return '<div class="shot-review-card">'
+            + '<div class="shot-review-head">'
+            + (item.thumb ? '<img src="' + item.thumb + '" alt="" />' : '')
+            + '<div class="shot-review-title"><strong>' + escapeHtmlShot(item.fileName) + '</strong><span class="fine">' + escapeHtmlShot(item.leagueName || ('Screenshot ' + (idx + 1))) + '</span></div>'
+            + '</div>'
+            + '<div class="shot-pick">' + pick(0) + pick(1) + '</div>'
+            + (item.teams[0].starters.length && item.teams[1].starters.length ? '' : '<div class="shot-review-error">Only one team\'s starters were read from this screenshot.</div>')
+            + '</div>';
+        }).join('') + (items.failures && items.failures.length
+          ? '<div class="shot-review-error">' + items.failures.map(escapeHtmlShot).join('<br>') + '</div>'
+          : '');
+        el.screenshotReviewList.querySelectorAll('.shot-pick-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const item = items[Number(btn.dataset.shot)];
+            item.mine = Number(btn.dataset.side);
+            renderScreenshotReview(items);
+          });
+        });
+      };
 
       el.tabPainBoard.addEventListener('click', () => switchTab('painBoard'));
       el.tabMatchups.addEventListener('click', () => switchTab('matchups'));
@@ -1453,6 +1577,10 @@
       }
     }
 
+    function escapeHtmlShot(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
     function fileToBase64(file) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -1465,54 +1593,161 @@
       });
     }
 
-    async function extractMatchupFromImage(file) {
-      const { base64, mimeType } = await fileToBase64(file);
-      const res = await fetch('/api/screenshot', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mimeType, data: base64 }),
-      });
-      const result = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(result.error || `Screenshot import failed (HTTP ${res.status}).`);
-      if (!result || (!result.userStarters && !result.oppStarters)) throw new Error('No matchup data returned.');
-      return result;
+    // Shrink big phone screenshots so Gemini reads them faster and is less likely to time out.
+    // Falls back to the original file if the browser cannot resize it.
+    async function prepareScreenshot(file) {
+      const MAX_SIDE = 1600;
+      try {
+        const url = URL.createObjectURL(file);
+        const img = await new Promise((resolve, reject) => {
+          const im = new Image();
+          im.onload = () => resolve(im);
+          im.onerror = reject;
+          im.src = url;
+        });
+        const w = img.naturalWidth, h = img.naturalHeight;
+        const scale = Math.min(1, MAX_SIDE / Math.max(w, h));
+        let thumb = '';
+        const makeCanvas = (cw, ch) => { const c = document.createElement('canvas'); c.width = cw; c.height = ch; return c; };
+        try {
+          const ts = Math.min(1, 120 / Math.max(w, h));
+          const tc = makeCanvas(Math.max(1, Math.round(w * ts)), Math.max(1, Math.round(h * ts)));
+          tc.getContext('2d').drawImage(img, 0, 0, tc.width, tc.height);
+          thumb = tc.toDataURL('image/jpeg', 0.6);
+        } catch {}
+        let out;
+        if (scale < 1 || file.size > 1_500_000) {
+          const c = makeCanvas(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)));
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, c.width, c.height);
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          const dataUrl = c.toDataURL('image/jpeg', 0.88);
+          out = { base64: dataUrl.split(',')[1], mimeType: 'image/jpeg' };
+        } else {
+          out = await fileToBase64(file);
+        }
+        URL.revokeObjectURL(url);
+        if (!/^image\/(png|jpeg|jpg|webp|gif)$/i.test(out.mimeType)) {
+          // e.g. HEIC converted by the browser, or unknown type: re-encode as JPEG
+          const c = makeCanvas(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          const dataUrl = c.toDataURL('image/jpeg', 0.88);
+          out = { base64: dataUrl.split(',')[1], mimeType: 'image/jpeg' };
+        }
+        return { ...out, thumb };
+      } catch {
+        const orig = await fileToBase64(file);
+        return { ...orig, thumb: '' };
+      }
+    }
+
+    function shotTeamsFrom(result) {
+      const norm = (list) => (Array.isArray(list) ? list : []).map((p) => (typeof p === 'string' ? { name: p } : p)).filter((p) => p && p.name);
+      if (result && result.teamA && result.teamB) {
+        return [
+          { name: result.teamA.name || result.userTeam || '', proj: result.teamA.proj ?? null, starters: norm(result.teamA.starters) },
+          { name: result.teamB.name || result.oppTeam || '', proj: result.teamB.proj ?? null, starters: norm(result.teamB.starters) },
+        ];
+      }
+      // Older response shape
+      const a = result && (result.userStarters || result.user_starters || result.myStarters);
+      const b = result && (result.oppStarters || result.opp_starters || result.opponentStarters);
+      if (!a && !b) return null;
+      return [
+        { name: (result.userTeam || result.teamA || ''), proj: result.userProj ?? null, starters: norm(a) },
+        { name: (result.oppTeam || result.teamB || ''), proj: result.oppProj ?? null, starters: norm(b) },
+      ];
+    }
+
+    async function extractMatchupFromImage(file, onStatus) {
+      const prepared = await prepareScreenshot(file);
+      const payload = JSON.stringify({ mimeType: prepared.mimeType, data: prepared.base64 });
+      let lastError = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        if (attempt === 1 && onStatus) onStatus('Taking longer than usual, retrying once...');
+        let res;
+        try {
+          res = await fetch('/api/screenshot', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload });
+        } catch (err) {
+          lastError = new Error('Could not reach the screenshot service. Check your connection and try again.');
+          continue;
+        }
+        const text = await res.text();
+        let result = null;
+        try { result = JSON.parse(text); } catch { result = null; }
+        if (res.ok && result) {
+          const teams = shotTeamsFrom(result);
+          if (teams && (teams[0].starters.length || teams[1].starters.length)) {
+            return { leagueName: result.leagueName || '', teams, thumb: prepared.thumb };
+          }
+          lastError = new Error('The screenshot was read, but no starting lineups came back. Try a clearer screenshot that shows both teams.');
+          break;
+        }
+        const transient = [408, 500, 502, 503, 504, 520, 522, 524].includes(res.status);
+        if (result && result.error) lastError = new Error(result.error);
+        else if (res.status === 524 || res.status === 504 || res.status === 522) lastError = new Error('The screenshot analysis timed out (HTTP ' + res.status + ').');
+        else lastError = new Error('Screenshot import failed (HTTP ' + res.status + ').');
+        if (!transient || (result && result.retryable === false)) break;
+      }
+      throw lastError || new Error('Screenshot import failed.');
     }
 
     async function handleParseScreenshots(files) {
       el.parseScreenshotsBtn.disabled = true;
       el.screenshotParseStatus.classList.remove('hidden');
-      const week = Number(el.weekSelect.value) || 15;
-      const newLeagues = [];
+      const items = [];
+      const failures = [];
 
-      try {
-        for (let i = 0; i < files.length; i++) {
-          el.screenshotParseStatusText.textContent = `Analyzing screenshot ${i + 1} of ${files.length}...`;
-          const parsed = await extractMatchupFromImage(files[i]);
-          const normalizeId = (name) => 'scr_' + String(name || 'player').toLowerCase().replace(/[^a-z0-9]+/g, '_');
-          newLeagues.push({
-            id: `screenshot_${Date.now()}_${i}`,
-            name: parsed.leagueName || `Screenshot League ${i + 1}`,
-            included: true,
-            pot: 100,
-            week,
-            userTeam: parsed.userTeam || 'Your Team',
-            userProj: Number(parsed.userProj) || 110,
-            oppTeam: parsed.oppTeam || 'Opponent',
-            oppProj: Number(parsed.oppProj) || 105,
-            userStarters: (parsed.userStarters || []).map((p) => ({ id: normalizeId(p.name), name: p.name || 'Unknown', pos: (p.pos || 'FLEX').toUpperCase(), team: (p.team || 'NFL').toUpperCase() })),
-            oppStarters: (parsed.oppStarters || []).map((p) => ({ id: normalizeId(p.name), name: p.name || 'Unknown', pos: (p.pos || 'FLEX').toUpperCase(), team: (p.team || 'NFL').toUpperCase() })),
+      for (let i = 0; i < files.length; i++) {
+        const label = 'Analyzing screenshot ' + (i + 1) + ' of ' + files.length + '...';
+        el.screenshotParseStatusText.textContent = label;
+        try {
+          const parsed = await extractMatchupFromImage(files[i], (msg) => {
+            el.screenshotParseStatusText.textContent = 'Screenshot ' + (i + 1) + ' of ' + files.length + ': ' + msg;
           });
+          items.push({ ...parsed, fileName: files[i].name || ('Screenshot ' + (i + 1)), index: i, mine: 0 });
+        } catch (err) {
+          failures.push((files.length > 1 ? (files[i].name || ('Screenshot ' + (i + 1))) + ': ' : '') + err.message);
         }
-        state.leaguesData = el.appendScreenshotsToggle.checked ? [...state.leaguesData, ...newLeagues] : newLeagues;
-        el.screenshotModal.classList.add('hidden');
-        recalculateAndRender();
-        showBanner(`Imported ${newLeagues.length} matchup${newLeagues.length > 1 ? 's' : ''} from screenshots.`, 'success');
-      } catch (err) {
-        showBanner(`Failed to parse screenshot: ${err.message}`, 'error');
-      } finally {
-        el.screenshotParseStatus.classList.add('hidden');
-        el.parseScreenshotsBtn.disabled = false;
       }
+      el.screenshotParseStatus.classList.add('hidden');
+      el.parseScreenshotsBtn.disabled = false;
+
+      if (!items.length) {
+        showBanner('Failed to parse screenshot: ' + failures.join(' | '), 'error');
+        return null;
+      }
+      items.failures = failures;
+      if (failures.length) showBanner(failures.length + ' screenshot' + (failures.length > 1 ? 's' : '') + ' could not be read. ' + failures.join(' | '), 'error');
+      return items;
+    }
+
+    function finishScreenshotImport(items) {
+      const week = Number(el.weekSelect.value) || 15;
+      const normalizeId = (name) => 'scr_' + String(name || 'player').toLowerCase().replace(/[^a-z0-9]+/g, '_');
+      const mapStarters = (list) => list.map((p) => ({ id: normalizeId(p.name), name: p.name || 'Unknown', pos: (p.pos || 'FLEX').toUpperCase(), team: (p.team || 'NFL').toUpperCase() }));
+      const newLeagues = items.map((item, i) => {
+        const me = item.teams[item.mine === 1 ? 1 : 0];
+        const opp = item.teams[item.mine === 1 ? 0 : 1];
+        return {
+          id: 'screenshot_' + Date.now() + '_' + i,
+          name: item.leagueName || ('Screenshot League ' + (item.index + 1)),
+          included: true,
+          pot: 100,
+          week,
+          userTeam: me.name || 'Your Team',
+          userProj: Number(me.proj) || 110,
+          oppTeam: opp.name || 'Opponent',
+          oppProj: Number(opp.proj) || 105,
+          userStarters: mapStarters(me.starters),
+          oppStarters: mapStarters(opp.starters),
+        };
+      });
+      state.leaguesData = el.appendScreenshotsToggle.checked ? [...state.leaguesData, ...newLeagues] : newLeagues;
+      el.screenshotModal.classList.add('hidden');
+      recalculateAndRender();
+      showBanner('Imported ' + newLeagues.length + ' matchup' + (newLeagues.length > 1 ? 's' : '') + ' from screenshots.', 'success');
     }
 
     function loadSeanTuckerDemo() {
