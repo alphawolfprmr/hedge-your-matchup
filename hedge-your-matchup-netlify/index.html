@@ -1,0 +1,2196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hedge Your Matchup — Parlay Builder &amp; Pain Radar</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%230b0c0a'/><rect x='4' y='18' width='6' height='10' fill='%23d4533e'/><rect x='13' y='12' width='6' height='16' fill='%23d4a017'/><rect x='22' y='6' width='6' height='22' fill='%233f9a58'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Oswald:wght@500;600;700&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #0b0c0a;
+      --ink-2: #121410;
+      --panel: #161813;
+      --panel-2: #1c1f18;
+      --line: #2c3128;
+      --line-strong: #3d4438;
+      --chalk: #efe8d6;
+      --chalk-dim: #c9c2b0;
+      --muted: #8f8a7c;
+      --turf: #3f9a58;
+      --turf-dim: rgba(63, 154, 88, 0.16);
+      --pain: #d4533e;
+      --pain-dim: rgba(212, 83, 62, 0.16);
+      --gold: #d4a017;
+      --gold-dim: rgba(212, 160, 23, 0.16);
+      --copper: #c9842a;
+      --info: #7ea0b5;
+      --info-dim: rgba(126, 160, 181, 0.14);
+      --shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+      --font: "Source Sans 3", "Segoe UI", sans-serif;
+      --display: "Oswald", "Arial Narrow", sans-serif;
+      --mono: "IBM Plex Mono", ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; max-width: 100%; }
+    img { max-width: 100%; }
+    body {
+      background-color: var(--ink);
+      background-image:
+        linear-gradient(rgba(239, 232, 214, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(239, 232, 214, 0.035) 1px, transparent 1px);
+      background-size: 42px 42px;
+      color: var(--chalk);
+      font-family: var(--font);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    .hidden { display: none !important; }
+    .mono, .tabular { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+    .shell {
+      width: min(1180px, calc(100% - 28px));
+      max-width: 100%;
+      margin: 0 auto;
+      padding: 18px 0 36px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--line);
+    }
+    .brand-kicker {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin: 0 0 4px;
+    }
+    h1 {
+      margin: 0;
+      font-family: var(--display);
+      font-size: clamp(28px, 4vw, 40px);
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      line-height: 0.95;
+      text-transform: uppercase;
+    }
+    .brand-sub {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .status-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+    .chip, .chip-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 28px;
+      padding: 0 9px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--chalk-dim);
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.02em;
+    }
+    .chip-btn { background: var(--panel-2); }
+    .chip-btn:hover { border-color: var(--line-strong); color: var(--chalk); }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex: 0 0 auto;
+    }
+    .dot-gold { background: var(--gold); }
+    .dot-turf { background: var(--turf); }
+    .dot-muted { background: #5c6156; }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow);
+      min-width: 0;
+      max-width: 100%;
+    }
+    .import-bar { margin-top: 14px; padding: 12px; }
+    .import-grid {
+      display: grid;
+      grid-template-columns: minmax(180px, 1.6fr) 110px 78px minmax(280px, 1.8fr);
+      gap: 10px;
+      align-items: end;
+    }
+    label.field-label, .field-label {
+      display: block;
+      margin-bottom: 5px;
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    input[type="text"], input[type="password"], input[type="number"], select {
+      width: 100%;
+      min-height: 38px;
+      padding: 7px 10px;
+      border: 1px solid var(--line);
+      background: var(--ink-2);
+      color: var(--chalk);
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--gold); }
+    .btn-row { display: flex; gap: 8px; }
+    .btn {
+      min-height: 38px;
+      padding: 0 12px;
+      border: 1px solid var(--line-strong);
+      background: var(--panel-2);
+      color: var(--chalk);
+      font-family: var(--display);
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .btn:hover { border-color: var(--chalk-dim); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--turf); border-color: #4caf68; color: #08110b; }
+    .btn-primary:hover { background: #4caf68; }
+    .btn-gold { background: var(--gold); border-color: #e0b33a; color: #1a1404; }
+    .btn-gold:hover { background: #e0b33a; }
+    .btn-ghost { background: transparent; }
+    .btn-small {
+      min-height: 30px;
+      padding: 0 10px;
+      font-size: 12px;
+    }
+    .banner {
+      margin-top: 10px;
+      padding: 9px 11px;
+      border: 1px solid var(--line);
+      font-size: 13px;
+    }
+    .banner-info { background: var(--info-dim); border-color: rgba(126, 160, 181, 0.4); color: #c5d7e2; }
+    .banner-success { background: var(--turf-dim); border-color: rgba(63, 154, 88, 0.45); color: #b7e0c2; }
+    .banner-error { background: var(--pain-dim); border-color: rgba(212, 83, 62, 0.45); color: #f0b7ae; }
+
+    .empty {
+      margin-top: 14px;
+      padding: 48px 20px;
+      text-align: center;
+      border-style: dashed;
+    }
+    .empty h3 {
+      margin: 0 0 8px;
+      font-family: var(--display);
+      font-size: 24px;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+    .empty p { margin: 0 auto; max-width: 520px; color: var(--muted); }
+
+    #mainWorkspace { margin-top: 14px; display: grid; gap: 12px; min-width: 0; }
+    #mainWorkspace > * { min-width: 0; }
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border: 1px solid var(--line);
+      background: var(--panel);
+      min-width: 0;
+      max-width: 100%;
+    }
+    .kpi {
+      padding: 10px 12px 11px;
+      border-right: 1px solid var(--line);
+    }
+    .kpi:last-child { border-right: 0; }
+    .kpi .label {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .kpi .value {
+      margin-top: 3px;
+      font-family: var(--display);
+      font-size: 28px;
+      line-height: 1;
+      letter-spacing: 0.02em;
+    }
+    .kpi .value.gold { color: var(--gold); }
+    .kpi .value.turf { color: #7dcea0; }
+    .kpi .unit { margin-left: 6px; color: var(--muted); font-size: 12px; font-family: var(--font); }
+
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    h2, h3, h4 { margin: 0; font-family: var(--display); letter-spacing: 0.03em; text-transform: uppercase; }
+    h2 { font-size: 20px; }
+    h3 { font-size: 16px; }
+    .lede { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+    .leagues-panel { padding: 12px; }
+    .league-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    .league-card {
+      padding: 9px;
+      border: 1px solid var(--line);
+      background: var(--ink-2);
+    }
+    .league-card.is-off { opacity: 0.42; }
+    .league-card label {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      min-width: 0;
+      cursor: pointer;
+    }
+    .league-card .name {
+      font-weight: 700;
+      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .league-meta, .pot-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-top: 7px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+    .pot-row input {
+      width: 78px;
+      min-height: 28px;
+      text-align: right;
+      color: var(--gold);
+      font-family: var(--mono);
+      font-weight: 600;
+    }
+    .lev-tag { color: var(--chalk-dim); font-family: var(--mono); font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; }
+
+    .stage {
+      display: grid;
+      grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.18fr);
+      gap: 12px;
+      align-items: start;
+      min-width: 0;
+    }
+    .radar, .builder, .slip { padding: 12px; }
+    .radar { border-top: 3px solid var(--pain); }
+    .slip { border-top: 3px solid var(--gold); }
+    .controls-box {
+      padding: 9px;
+      border: 1px solid var(--line);
+      background: var(--ink-2);
+      margin-bottom: 10px;
+    }
+    .risk-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .risk-btn {
+      min-height: 30px;
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .risk-btn.is-active {
+      background: var(--turf-dim);
+      border-color: var(--turf);
+      color: #b7e0c2;
+    }
+    .whatif {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--line);
+      color: var(--chalk-dim);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .whatif strong { color: #7dcea0; font-weight: 600; }
+    .threat {
+      border: 1px solid var(--line);
+      background: var(--ink-2);
+      padding: 10px;
+      margin-top: 8px;
+    }
+    .threat.rank-1 {
+      border-color: rgba(212, 83, 62, 0.55);
+      background: linear-gradient(90deg, rgba(212, 83, 62, 0.12), var(--ink-2) 42%);
+    }
+    .threat-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      align-items: flex-start;
+    }
+    .rank {
+      font-family: var(--display);
+      font-size: 13px;
+      color: var(--pain);
+      letter-spacing: 0.08em;
+    }
+    .threat-name { font-size: 16px; font-weight: 700; }
+    .threat.rank-1 .threat-name { font-size: 20px; }
+    .pain-num {
+      font-family: var(--display);
+      font-size: 26px;
+      line-height: 1;
+      color: var(--pain);
+    }
+    .threat.rank-1 .pain-num { font-size: 34px; }
+    .prop-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+      padding: 7px 8px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+    }
+    .prop-label { font-size: 12px; font-weight: 600; }
+    .prop-meta { color: var(--muted); font-size: 11px; font-family: var(--mono); }
+    .add-leg {
+      flex: 0 0 auto;
+      min-height: 28px;
+      padding: 0 8px;
+      border: 1px solid rgba(212, 160, 23, 0.45);
+      background: var(--gold-dim);
+      color: var(--gold);
+      font-family: var(--display);
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .stack { display: grid; gap: 12px; }
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .preset {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px;
+      border: 1px solid var(--line);
+      background: var(--ink-2);
+      min-height: 100%;
+    }
+    .preset-top { display: flex; justify-content: space-between; gap: 6px; }
+    .odds-pill {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--gold);
+      white-space: nowrap;
+    }
+    .preset ul { margin: 6px 0 0; padding: 0; list-style: none; }
+    .preset li {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      color: var(--chalk-dim);
+      font-size: 11px;
+    }
+    .preset li span:last-child { font-family: var(--mono); color: var(--muted); }
+    .load-preset {
+      width: 100%;
+      min-height: 30px;
+      border: 1px solid var(--turf);
+      background: var(--turf-dim);
+      color: #b7e0c2;
+      font-family: var(--display);
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .slip-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .leg {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 9px;
+      border: 1px solid var(--line);
+      border-left: 3px solid var(--gold);
+      background: var(--ink-2);
+      margin-top: 6px;
+    }
+    .leg-odds { margin-left: 8px; color: var(--gold); font-family: var(--mono); font-size: 12px; }
+    .remove-leg {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .remove-leg:hover { color: var(--pain); }
+    .empty-slip {
+      margin-top: 8px;
+      padding: 18px 10px;
+      border: 1px dashed var(--line);
+      color: var(--muted);
+      text-align: center;
+      font-size: 12px;
+    }
+    #parlaySlipSummary {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--line-strong);
+    }
+    .calc {
+      padding: 8px;
+      border: 1px solid var(--line);
+      background: var(--ink-2);
+    }
+    .calc .big {
+      margin-top: 2px;
+      font-family: var(--display);
+      font-size: 24px;
+      line-height: 1;
+    }
+    .calc .big.gold { color: var(--gold); }
+    .calc .big.turf { color: #7dcea0; }
+    .calc .sub { margin-top: 3px; color: var(--muted); font-size: 11px; font-family: var(--mono); }
+    .stake-wrap { position: relative; margin-top: 4px; }
+    .stake-wrap span {
+      position: absolute;
+      left: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+    }
+    .stake-wrap input { padding-left: 20px; min-height: 32px; font-family: var(--mono); font-weight: 600; }
+    #slipPainCovered { margin-top: 4px; font-size: 12px; font-weight: 600; line-height: 1.35; }
+
+    .tabs {
+      display: flex;
+      gap: 0;
+      border-bottom: 1px solid var(--line);
+      overflow-x: auto;
+    }
+    .tab {
+      min-height: 36px;
+      padding: 0 12px;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--display);
+      font-size: 14px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .tab.is-active { color: var(--chalk); border-bottom-color: var(--gold); }
+    .board-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: flex-end;
+      padding: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    .sort-wrap { display: flex; align-items: center; gap: 8px; }
+    .sort-wrap select { min-height: 32px; width: auto; }
+    .text-btn {
+      border: 0;
+      background: transparent;
+      color: var(--gold);
+      font-size: 12px;
+      padding: 0;
+    }
+    #painExplainerPanel {
+      padding: 12px;
+      border-bottom: 1px solid var(--line);
+      background: var(--ink-2);
+    }
+    .formula {
+      margin: 8px 0;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--gold);
+      font-family: var(--mono);
+      font-size: 11px;
+      overflow-x: auto;
+    }
+    .explain-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    .explain-card {
+      padding: 8px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+    }
+    .explain-card p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .table-wrap { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
+    #painBoardView { overflow: hidden; }
+    table { width: 100%; min-width: 640px; border-collapse: collapse; }
+    th {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--line);
+      background: var(--ink-2);
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      text-align: left;
+    }
+    td { padding: 8px 10px; border-bottom: 1px solid rgba(44, 49, 40, 0.8); vertical-align: middle; }
+    tbody tr[data-player-row] { cursor: pointer; }
+    tbody tr[data-player-row]:hover { background: rgba(239, 232, 214, 0.035); }
+    .player-name { font-weight: 700; }
+    .player-sub { color: var(--muted); font-size: 11px; font-family: var(--mono); }
+    .exp-pill { font-family: var(--mono); font-size: 11px; color: var(--chalk-dim); }
+    .exp-pill .vs { color: var(--pain); }
+    .exp-pill .own { color: #7dcea0; }
+    .pain-cell { display: flex; align-items: center; gap: 8px; min-width: 140px; }
+    .bar {
+      flex: 1;
+      height: 6px;
+      background: #0a0b09;
+      border: 1px solid var(--line);
+    }
+    .bar > span { display: block; height: 100%; }
+    .bar-high { background: var(--pain); }
+    .bar-mid { background: var(--gold); }
+    .bar-low { background: var(--turf); }
+    .pain-score { width: 42px; text-align: right; font-family: var(--mono); font-weight: 600; }
+    .pot-cell { text-align: right; color: var(--gold); font-family: var(--mono); font-weight: 600; }
+    .breakdown-row td { background: var(--ink-2); }
+    .breakdown-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+    .breakdown-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 8px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      font-size: 12px;
+    }
+    .impact-pos { color: var(--pain); font-family: var(--mono); font-weight: 600; }
+    .impact-neg { color: #7dcea0; font-family: var(--mono); font-weight: 600; }
+
+    #matchupsView {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .matchup { padding: 12px; }
+    .matchup-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid var(--line);
+    }
+    .scoreline { font-family: var(--mono); font-weight: 600; }
+    .score-up { color: #7dcea0; }
+    .score-down { color: var(--pain); }
+    .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .side-label {
+      margin-bottom: 5px;
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .side-you { color: #7dcea0; }
+    .side-opp { color: var(--pain); }
+    .starter {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 5px 7px;
+      margin-top: 4px;
+      border: 1px solid var(--line);
+      background: var(--ink-2);
+      font-size: 12px;
+    }
+    .starter span:last-child { color: var(--muted); font-family: var(--mono); font-size: 11px; }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(6, 7, 5, 0.78);
+    }
+    .modal-card {
+      width: min(520px, 100%);
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--panel);
+      border: 1px solid var(--line-strong);
+      box-shadow: var(--shadow);
+    }
+    .modal-card.narrow { width: min(440px, 100%); }
+    .modal-head, .modal-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    .modal-foot { border-bottom: 0; border-top: 1px solid var(--line); align-items: center; }
+    .modal-body { padding: 12px; overflow-y: auto; display: grid; gap: 10px; }
+    .check-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 9px;
+      border: 1px solid var(--line);
+      background: var(--ink-2);
+      cursor: pointer;
+    }
+    .dropzone {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 28px 12px;
+      border: 1px dashed var(--line-strong);
+      background: var(--ink-2);
+      text-align: center;
+      cursor: pointer;
+    }
+    .dropzone.is-hot { border-color: var(--info); }
+    .queue-item, .quota-row, .export-summary {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px;
+      border: 1px solid var(--line);
+      background: var(--ink-2);
+      font-size: 12px;
+    }
+    .book-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .book-btn {
+      min-height: 38px;
+      border: 1px solid var(--line-strong);
+      background: var(--panel-2);
+      font-family: var(--display);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .book-btn[data-export-book="fanduel"] { border-color: #3d7ea6; color: #9ec9e4; }
+    .book-btn[data-export-book="draftkings"] { border-color: #3f9a58; color: #b7e0c2; }
+    .book-btn[data-export-book="betmgm"] { border-color: #c9842a; color: #efc48a; }
+    .spin {
+      width: 12px;
+      height: 12px;
+      border: 2px solid var(--info);
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .parse-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px;
+      border: 1px solid rgba(126, 160, 181, 0.4);
+      background: var(--info-dim);
+      color: #c5d7e2;
+      font-size: 12px;
+    }
+    .muted { color: var(--muted); }
+    .fine { color: var(--muted); font-size: 11px; line-height: 1.4; }
+    input[type="checkbox"] { accent-color: var(--turf); }
+    ::selection { background: rgba(212, 160, 23, 0.35); }
+
+    @media (max-width: 980px) {
+      .import-grid, .stage, .kpi-strip, .league-grid, .preset-grid, .explain-grid, #parlaySlipSummary, #matchupsView {
+        grid-template-columns: 1fr 1fr;
+      }
+      .import-grid { grid-template-columns: 1fr 1fr; }
+      .btn-row { grid-column: 1 / -1; }
+      .stage { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 680px) {
+      .shell { width: min(100% - 16px, 1180px); max-width: 100%; padding-top: 12px; }
+      .topbar, .board-head, .section-head { flex-direction: column; align-items: stretch; }
+      .status-row { justify-content: flex-start; }
+      .import-grid, .kpi-strip, .league-grid, .preset-grid, .explain-grid, #parlaySlipSummary, #matchupsView, .sides, .breakdown-grid {
+        grid-template-columns: 1fr;
+      }
+      .btn-row { flex-direction: column; }
+      .kpi { border-right: 0; border-bottom: 1px solid var(--line); }
+      .kpi:last-child { border-bottom: 0; }
+      h1 { font-size: 30px; }
+      .pain-num, .threat.rank-1 .pain-num { font-size: 28px; }
+      table { min-width: 0; }
+      thead th:first-child,
+      #painBoardBody tr[data-player-row] > td:first-child { display: none; }
+      th, td { padding: 7px 6px; }
+      .pain-cell { min-width: 0; }
+      .tabs { flex-wrap: wrap; overflow-x: visible; }
+      .tab { flex: 1 1 auto; white-space: normal; text-align: center; line-height: 1.2; padding: 8px 8px; }
+      .exp-pill { font-size: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div>
+        <p class="brand-kicker">Playoff desk · Week board</p>
+        <h1>Hedge Your Matchup</h1>
+        <p class="brand-sub">Multi-league Pain Radar and hedge parlay command center</p>
+      </div>
+      <div class="status-row">
+        <button id="openOddsSettingsBtn" class="chip-btn" type="button">
+          <span id="oddsModeDot" class="dot dot-gold"></span>
+          <span id="oddsModeBadge">Odds: DEMO</span>
+        </button>
+        <span id="nflStateBadge" class="chip">
+          <span class="dot dot-muted"></span>
+          Connecting...
+        </span>
+        <span id="cacheStatusBadge" class="chip">Players: Checking...</span>
+      </div>
+    </header>
+
+    <section class="panel import-bar">
+      <div class="import-grid">
+        <div>
+          <label for="usernameInput" class="field-label">Sleeper Username</label>
+          <input id="usernameInput" type="text" placeholder="Enter Sleeper username" />
+        </div>
+        <div>
+          <label for="seasonSelect" class="field-label">Season</label>
+          <select id="seasonSelect">
+            <option value="2026" selected>2026</option>
+            <option value="2025">2025</option>
+            <option value="2024">2024</option>
+            <option value="2023">2023</option>
+          </select>
+        </div>
+        <div>
+          <label for="weekSelect" class="field-label">Week</label>
+          <select id="weekSelect"></select>
+        </div>
+        <div class="btn-row">
+          <button id="fetchLeaguesBtn" class="btn btn-primary" type="button">Fetch Leagues</button>
+          <button id="demoBtn" class="btn btn-gold" type="button">4-League Demo</button>
+          <button id="openScreenshotModalBtn" class="btn btn-ghost" type="button">Upload Screenshots</button>
+        </div>
+      </div>
+      <div id="statusBanner" class="banner hidden"></div>
+    </section>
+
+    <section id="emptyState" class="panel empty">
+      <h3>No playoff matchups loaded yet</h3>
+      <p>Import your Sleeper leagues, upload screenshots from ESPN/Yahoo/CBS, or load the <strong>4-League Demo</strong> to light up the Hedge Radar and Parlay Builder.</p>
+    </section>
+
+    <div id="mainWorkspace" class="hidden">
+      <section class="kpi-strip">
+        <div class="kpi">
+          <div class="label">Active Leagues</div>
+          <div id="activeLeagueCount" class="value">0</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Total Pot at Risk</div>
+          <div id="totalActivePot" class="value gold">$0</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Average League Pot</div>
+          <div id="avgActivePot" class="value turf">$0</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Slip Legs Selected</div>
+          <div class="value"><span id="slipCountBadge">0</span><span class="unit">legs</span></div>
+        </div>
+      </section>
+
+      <section id="leaguesConfigPanel" class="panel leagues-panel">
+        <div class="section-head">
+          <div>
+            <h2>Leagues &amp; Stakes Weighting</h2>
+            <p class="lede">Toggle leagues or adjust Pot/Buy-In ($) to dynamically re-weight Pain Scores.</p>
+          </div>
+        </div>
+        <div id="leaguesConfigGrid" class="league-grid"></div>
+      </section>
+
+      <section class="stage">
+        <div class="panel radar">
+          <div class="section-head">
+            <div>
+              <h2>Hedge Radar</h2>
+              <p class="lede">Your top 3 Max-Pain threats and suggested sizing</p>
+            </div>
+            <div class="slip-actions">
+              <button id="jumpPainExplainerBtn" class="btn btn-ghost btn-small" type="button">How it's scored</button>
+              <button id="refreshPropsBtn" class="btn btn-ghost btn-small" type="button">Refresh Odds</button>
+            </div>
+          </div>
+
+          <div class="controls-box">
+            <div class="field-label">Risk Tolerance</div>
+            <div class="risk-row" id="riskToleranceGroup">
+              <button data-risk="conservative" class="risk-btn" type="button">Conservative</button>
+              <button data-risk="balanced" class="risk-btn is-active" type="button">Balanced</button>
+              <button data-risk="aggressive" class="risk-btn" type="button">Aggressive</button>
+            </div>
+            <label class="whatif">
+              <span>Simulate: <strong>Own #1 threat in 1 league</strong></span>
+              <input id="whatIfToggle" type="checkbox" />
+            </label>
+          </div>
+
+          <div id="hedgeRadarList"></div>
+        </div>
+
+        <div class="stack">
+          <div class="panel builder">
+            <div class="section-head">
+              <div>
+                <h2>Parlay Builder</h2>
+                <p class="lede">Auto-generated hedge parlays built from your highest Pain Score threats</p>
+              </div>
+            </div>
+            <div id="recommendedParlaysGrid" class="preset-grid"></div>
+          </div>
+
+          <div class="panel slip">
+            <div class="section-head">
+              <div>
+                <h3>Custom Parlay Slip</h3>
+                <p class="lede">Combine legs from the Hedge Radar or load a preset above</p>
+              </div>
+              <div class="slip-actions">
+                <button id="exportSlipBtn" class="btn btn-gold btn-small" type="button">Export Parlay</button>
+                <button id="copySlipBtn" class="btn btn-ghost btn-small" type="button">Copy</button>
+                <button id="clearSlipBtn" class="btn btn-ghost btn-small" type="button">Clear</button>
+              </div>
+            </div>
+            <div id="parlaySlipLegs"></div>
+            <div id="parlaySlipSummary" class="hidden">
+              <div class="calc">
+                <div class="field-label">Combined Odds</div>
+                <div id="slipCombinedOdds" class="big gold">+0</div>
+                <div id="slipImpliedProb" class="sub">Implied: 0.0%</div>
+              </div>
+              <div class="calc">
+                <label for="slipStakeInput" class="field-label">Stake ($)</label>
+                <div class="stake-wrap">
+                  <span>$</span>
+                  <input id="slipStakeInput" type="number" min="1" step="5" value="25" />
+                </div>
+              </div>
+              <div class="calc">
+                <div class="field-label">To Win / Payout</div>
+                <div id="slipToWin" class="big turf">$0.00</div>
+                <div id="slipTotalPayout" class="sub">Total: $0.00</div>
+              </div>
+              <div class="calc">
+                <div class="field-label">Pain Covered</div>
+                <div id="slipPainCovered">--</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="tabs">
+          <button id="tabPainBoard" class="tab is-active" type="button">All Leagues Exposure (Pain Board)</button>
+          <button id="tabMatchups" class="tab" type="button">Matchup Breakdown</button>
+        </div>
+
+        <div id="painBoardView" class="panel">
+          <div class="board-head">
+            <div>
+              <h3>Net Exposure &amp; Pain Score Leaderboard</h3>
+              <p class="lede">Click any player row to expand their league-by-league breakdown.</p>
+              <button id="togglePainExplainerBtn" class="text-btn" type="button">How is this calculated?</button>
+            </div>
+            <div class="sort-wrap">
+              <label for="sortSelect" class="field-label" style="margin:0">Sort</label>
+              <select id="sortSelect">
+                <option value="netPainDesc">Net Pain (High to Low)</option>
+                <option value="oppCountDesc">vs You Count (High to Low)</option>
+                <option value="netExpAsc">Net Exposure (Worst First)</option>
+                <option value="nameAsc">Player Name (A to Z)</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="painExplainerPanel" class="hidden">
+            <div class="section-head">
+              <div>
+                <h4>How the Multi-League Pain Score Is Calculated</h4>
+                <p class="lede">For every opposing starter across your active leagues, we sum their weighted threat impact and subtract any shares where you also start that same player.</p>
+              </div>
+              <button id="closePainExplainerBtn" class="text-btn" type="button">Hide</button>
+            </div>
+            <div class="formula">Net Pain = Sum(10 × Stakes Weight × Matchup Leverage × Positional Variance) − Own-Share Offset (0.85x)</div>
+            <div class="explain-grid">
+              <div class="explain-card">
+                <strong>1. Stakes Weight</strong>
+                <p>Your league's pot divided by your average active pot. A $500 league carries 5× the weight of a $100 league.</p>
+              </div>
+              <div class="explain-card">
+                <strong>2. Matchup Leverage</strong>
+                <p>Close games (≤10 pts diff) get 1.25x, moderate (10–25 pts) get 1.0x, and blowouts (&gt;25 pts) get 0.5x.</p>
+              </div>
+              <div class="explain-card">
+                <strong>3. Positional Variance</strong>
+                <p>Boom-or-bust positions score higher: WR (1.2x), RB (1.15x), TE (1.1x), QB (1.05x), DEF (0.75x), K (0.7x).</p>
+              </div>
+              <div class="explain-card">
+                <strong>4. Own-Share Offset</strong>
+                <p>If you also start the player in another league, each owned share subtracts 0.85x of that league's impact so you don't over-hedge yourself.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:42px;text-align:center">#</th>
+                  <th>Player</th>
+                  <th>Exposure</th>
+                  <th style="width:190px">Net Pain Score</th>
+                  <th style="text-align:right">Exposed Pot</th>
+                </tr>
+              </thead>
+              <tbody id="painBoardBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="matchupsView" class="hidden"></div>
+      </section>
+    </div>
+  </div>
+
+  <div id="oddsSettingsModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3>Live Odds Settings (The Odds API)</h3>
+          <p class="lede">Configure real NFL player prop lines or use Demo Odds.</p>
+        </div>
+        <button id="closeOddsSettingsBtn" class="btn btn-ghost btn-small" type="button">Close</button>
+      </div>
+      <div class="modal-body">
+        <label class="check-row">
+          <div>
+            <div><strong>Simulated / Demo Odds Mode</strong></div>
+            <div class="fine">Works immediately with zero API credits used.</div>
+          </div>
+          <input id="demoOddsToggle" type="checkbox" checked />
+        </label>
+        <div>
+          <label for="oddsApiKeyInput" class="field-label">The Odds API Key (v4)</label>
+          <input id="oddsApiKeyInput" type="password" placeholder="Set on the server, not in this page" disabled />
+          <p class="fine">Live odds use the ODDS_API_KEY saved in Netlify. Visitors never see or paste that key.</p>
+        </div>
+        <div>
+          <label for="bookmakerSelect" class="field-label">Preferred US Bookmaker</label>
+          <select id="bookmakerSelect">
+            <option value="best">Best Available</option>
+            <option value="draftkings">DraftKings</option>
+            <option value="fanduel">FanDuel</option>
+            <option value="betmgm">BetMGM</option>
+            <option value="caesars">Caesars</option>
+          </select>
+        </div>
+        <div class="quota-row">
+          <span class="muted">API Quota Monitor:</span>
+          <span id="oddsQuotaText" class="mono">Remaining: -- | Used: --</span>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button id="clearOddsCacheBtn" class="btn btn-ghost btn-small" type="button">Clear 30m Cache</button>
+        <button id="saveOddsSettingsBtn" class="btn btn-primary btn-small" type="button">Save &amp; Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="screenshotModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3>Import from Matchup Screenshots</h3>
+          <p class="lede">Works with ESPN, Yahoo, Sleeper, NFL Fantasy &amp; CBS screenshots.</p>
+        </div>
+        <button id="closeScreenshotModalBtn" class="btn btn-ghost btn-small" type="button">Close</button>
+      </div>
+      <div class="modal-body">
+        <label id="screenshotDropzone" class="dropzone" for="screenshotFileInput">
+          <div><strong>Drop matchup screenshots here or click to browse</strong></div>
+          <div class="fine">PNG, JPG, or WEBP · Select multiple leagues at once</div>
+          <input id="screenshotFileInput" type="file" accept="image/*" multiple class="hidden" />
+        </label>
+        <div id="screenshotQueue" class="hidden">
+          <div class="section-head">
+            <span class="field-label" style="margin:0">Selected Screenshots</span>
+            <button id="clearScreenshotQueueBtn" type="button" class="text-btn">Clear</button>
+          </div>
+          <div id="screenshotPreviewList"></div>
+        </div>
+        <div id="screenshotParseStatus" class="parse-status hidden">
+          <span class="spin"></span>
+          <span id="screenshotParseStatusText">Analyzing matchup screenshot...</span>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <label class="whatif" style="margin:0;padding:0;border:0">
+          <input id="appendScreenshotsToggle" type="checkbox" checked />
+          Append to existing leagues
+        </label>
+        <button id="parseScreenshotsBtn" class="btn btn-primary btn-small" type="button" disabled>Analyze &amp; Add Leagues</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="exportParlayModal" class="modal hidden">
+    <div class="modal-card narrow">
+      <div class="modal-head">
+        <div>
+          <h3>Export Parlay</h3>
+          <p class="lede">Copy your slip and jump straight to your sportsbook.</p>
+        </div>
+        <button id="closeExportModalBtn" class="btn btn-ghost btn-small" type="button">Close</button>
+      </div>
+      <div class="modal-body">
+        <div class="export-summary" style="display:block">
+          <div class="section-head" style="margin:0">
+            <strong id="exportSummaryTitle">0-Leg Parlay</strong>
+            <span id="exportSummaryOdds" class="odds-pill">+0</span>
+          </div>
+          <div id="exportSummaryLegs" class="fine" style="margin-top:6px;max-height:112px;overflow:auto"></div>
+        </div>
+        <div>
+          <div class="field-label">Open in Sportsbook (Copies Slip First)</div>
+          <div class="book-grid">
+            <button data-export-book="fanduel" class="book-btn" type="button">FanDuel</button>
+            <button data-export-book="draftkings" class="book-btn" type="button">DraftKings</button>
+            <button data-export-book="betmgm" class="book-btn" type="button">BetMGM</button>
+            <button data-export-book="caesars" class="book-btn" type="button">Caesars</button>
+          </div>
+          <p class="fine">Direct bet-slip auto-population requires book-specific selection IDs from a live odds feed. Clicking a sportsbook copies your formatted slip and opens their NFL page.</p>
+        </div>
+        <div class="btn-row">
+          <button id="exportCopyTextBtn" class="btn btn-ghost btn-small" type="button">Copy Text Slip</button>
+          <button id="exportDownloadCsvBtn" class="btn btn-ghost btn-small" type="button">Download CSV</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SLEEPER_BASE = 'https://api.sleeper.app/v1';
+    const PLAYERS_CACHE_KEY = 'hym_sleeper_players_v2';
+    const PLAYERS_CACHE_TS_KEY = 'hym_sleeper_players_ts_v2';
+    const CACHE_TTL_MS = 1000 * 60 * 60 * 24 * 3;
+
+    const ODDS_KEY_STORAGE = 'hym_odds_api_key_v1';
+    const ODDS_BOOK_STORAGE = 'hym_odds_bookmaker_v1';
+    const ODDS_DEMO_STORAGE = 'hym_odds_demo_mode_v1';
+    const ODDS_CACHE_KEY = 'hym_odds_cache_v1';
+
+    const RISK_MULTIPLIERS = {
+      conservative: { floor: 0.05, ceiling: 0.015 },
+      balanced:     { floor: 0.08, ceiling: 0.03 },
+      aggressive:   { floor: 0.12, ceiling: 0.05 },
+    };
+
+    const SPORTSBOOK_URLS = {
+      fanduel: { name: 'FanDuel', url: 'https://sportsbook.fanduel.com/navigation/nfl' },
+      draftkings: { name: 'DraftKings', url: 'https://sportsbook.draftkings.com/leagues/football/nfl' },
+      betmgm: { name: 'BetMGM', url: 'https://sports.betmgm.com/en/sports/football-11/betting/usa-9/nfl-35' },
+      caesars: { name: 'Caesars', url: 'https://sportsbook.caesars.com/us/ny/bet/americanfootball/events/all' },
+    };
+
+    const state = {
+      nflState: null,
+      user: null,
+      playersMap: null,
+      isDemoMode: false,
+      activeTab: 'painBoard',
+      sortBy: 'netPainDesc',
+      riskTolerance: 'balanced',
+      whatIfOwnTop: false,
+      expandedPlayerIds: new Set(),
+      leaguesData: [],
+      painBoard: [],
+      oddsApiKey: localStorage.getItem(ODDS_KEY_STORAGE) || '',
+      preferredBook: localStorage.getItem(ODDS_BOOK_STORAGE) || 'best',
+      useDemoOdds: localStorage.getItem(ODDS_DEMO_STORAGE) === 'true',
+      oddsQuota: { remaining: '--', used: '--' },
+      playerPropsMap: {},
+      parlaySlip: [],
+    };
+
+    const el = {
+      nflStateBadge: document.getElementById('nflStateBadge'),
+      cacheStatusBadge: document.getElementById('cacheStatusBadge'),
+      usernameInput: document.getElementById('usernameInput'),
+      seasonSelect: document.getElementById('seasonSelect'),
+      weekSelect: document.getElementById('weekSelect'),
+      fetchLeaguesBtn: document.getElementById('fetchLeaguesBtn'),
+      demoBtn: document.getElementById('demoBtn'),
+      openScreenshotModalBtn: document.getElementById('openScreenshotModalBtn'),
+      screenshotModal: document.getElementById('screenshotModal'),
+      closeScreenshotModalBtn: document.getElementById('closeScreenshotModalBtn'),
+      screenshotDropzone: document.getElementById('screenshotDropzone'),
+      screenshotFileInput: document.getElementById('screenshotFileInput'),
+      screenshotQueue: document.getElementById('screenshotQueue'),
+      screenshotPreviewList: document.getElementById('screenshotPreviewList'),
+      clearScreenshotQueueBtn: document.getElementById('clearScreenshotQueueBtn'),
+      screenshotParseStatus: document.getElementById('screenshotParseStatus'),
+      screenshotParseStatusText: document.getElementById('screenshotParseStatusText'),
+      appendScreenshotsToggle: document.getElementById('appendScreenshotsToggle'),
+      parseScreenshotsBtn: document.getElementById('parseScreenshotsBtn'),
+      statusBanner: document.getElementById('statusBanner'),
+      leaguesConfigPanel: document.getElementById('leaguesConfigPanel'),
+      leaguesConfigGrid: document.getElementById('leaguesConfigGrid'),
+      activeLeagueCount: document.getElementById('activeLeagueCount'),
+      totalActivePot: document.getElementById('totalActivePot'),
+      avgActivePot: document.getElementById('avgActivePot'),
+      emptyState: document.getElementById('emptyState'),
+      mainWorkspace: document.getElementById('mainWorkspace'),
+      tabPainBoard: document.getElementById('tabPainBoard'),
+      tabMatchups: document.getElementById('tabMatchups'),
+      slipCountBadge: document.getElementById('slipCountBadge'),
+      painBoardView: document.getElementById('painBoardView'),
+      matchupsView: document.getElementById('matchupsView'),
+      togglePainExplainerBtn: document.getElementById('togglePainExplainerBtn'),
+      closePainExplainerBtn: document.getElementById('closePainExplainerBtn'),
+      jumpPainExplainerBtn: document.getElementById('jumpPainExplainerBtn'),
+      painExplainerPanel: document.getElementById('painExplainerPanel'),
+      recommendedParlaysGrid: document.getElementById('recommendedParlaysGrid'),
+      refreshPropsBtn: document.getElementById('refreshPropsBtn'),
+      parlaySlipLegs: document.getElementById('parlaySlipLegs'),
+      parlaySlipSummary: document.getElementById('parlaySlipSummary'),
+      slipCombinedOdds: document.getElementById('slipCombinedOdds'),
+      slipImpliedProb: document.getElementById('slipImpliedProb'),
+      slipStakeInput: document.getElementById('slipStakeInput'),
+      slipToWin: document.getElementById('slipToWin'),
+      slipTotalPayout: document.getElementById('slipTotalPayout'),
+      slipPainCovered: document.getElementById('slipPainCovered'),
+      exportSlipBtn: document.getElementById('exportSlipBtn'),
+      exportParlayModal: document.getElementById('exportParlayModal'),
+      closeExportModalBtn: document.getElementById('closeExportModalBtn'),
+      exportSummaryTitle: document.getElementById('exportSummaryTitle'),
+      exportSummaryOdds: document.getElementById('exportSummaryOdds'),
+      exportSummaryLegs: document.getElementById('exportSummaryLegs'),
+      exportCopyTextBtn: document.getElementById('exportCopyTextBtn'),
+      exportDownloadCsvBtn: document.getElementById('exportDownloadCsvBtn'),
+      copySlipBtn: document.getElementById('copySlipBtn'),
+      clearSlipBtn: document.getElementById('clearSlipBtn'),
+      openOddsSettingsBtn: document.getElementById('openOddsSettingsBtn'),
+      oddsModeDot: document.getElementById('oddsModeDot'),
+      oddsModeBadge: document.getElementById('oddsModeBadge'),
+      oddsSettingsModal: document.getElementById('oddsSettingsModal'),
+      closeOddsSettingsBtn: document.getElementById('closeOddsSettingsBtn'),
+      demoOddsToggle: document.getElementById('demoOddsToggle'),
+      oddsApiKeyInput: document.getElementById('oddsApiKeyInput'),
+      bookmakerSelect: document.getElementById('bookmakerSelect'),
+      oddsQuotaText: document.getElementById('oddsQuotaText'),
+      clearOddsCacheBtn: document.getElementById('clearOddsCacheBtn'),
+      saveOddsSettingsBtn: document.getElementById('saveOddsSettingsBtn'),
+      sortSelect: document.getElementById('sortSelect'),
+      painBoardBody: document.getElementById('painBoardBody'),
+      riskToleranceGroup: document.getElementById('riskToleranceGroup'),
+      whatIfToggle: document.getElementById('whatIfToggle'),
+      hedgeRadarList: document.getElementById('hedgeRadarList'),
+    };
+
+    function round1(n) {
+      return Math.round((Number(n) + 1e-8) * 10) / 10;
+    }
+
+    function playerDisplayName(p, id) {
+      if (p && p.full_name) return p.full_name;
+      const joined = [p && p.first_name, p && p.last_name].filter(Boolean).join(' ').trim();
+      return joined || id;
+    }
+
+    function init() {
+      populateWeekSelector(15);
+      bindEvents();
+      updateOddsModeUI();
+      fetchNFLState();
+      checkExistingPlayerCache();
+    }
+
+    function populateWeekSelector(defaultWeek) {
+      el.weekSelect.innerHTML = '';
+      for (let w = 1; w <= 18; w++) {
+        const opt = document.createElement('option');
+        opt.value = w;
+        opt.textContent = w;
+        if (w === defaultWeek) opt.selected = true;
+        el.weekSelect.appendChild(opt);
+      }
+    }
+
+    function bindEvents() {
+      el.fetchLeaguesBtn.addEventListener('click', handleFetchLeagues);
+      el.usernameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') handleFetchLeagues();
+      });
+      el.demoBtn.addEventListener('click', loadSeanTuckerDemo);
+
+      let queuedScreenshotFiles = [];
+      const renderScreenshotQueue = () => {
+        el.screenshotQueue.classList.toggle('hidden', queuedScreenshotFiles.length === 0);
+        el.parseScreenshotsBtn.disabled = queuedScreenshotFiles.length === 0;
+        el.screenshotPreviewList.innerHTML = queuedScreenshotFiles.map((file) => `
+          <div class="queue-item">
+            <span>${file.name}</span>
+            <span class="muted">${(file.size / 1024).toFixed(0)} KB</span>
+          </div>
+        `).join('');
+      };
+
+      const addFiles = (fileList) => {
+        const valid = Array.from(fileList).filter((f) => f.type.startsWith('image/'));
+        queuedScreenshotFiles = [...queuedScreenshotFiles, ...valid];
+        renderScreenshotQueue();
+      };
+
+      el.openScreenshotModalBtn.addEventListener('click', () => el.screenshotModal.classList.remove('hidden'));
+      el.closeScreenshotModalBtn.addEventListener('click', () => el.screenshotModal.classList.add('hidden'));
+      el.screenshotModal.addEventListener('click', (e) => {
+        if (e.target === el.screenshotModal) el.screenshotModal.classList.add('hidden');
+      });
+      el.screenshotFileInput.addEventListener('change', (e) => {
+        addFiles(e.target.files);
+        e.target.value = '';
+      });
+      el.clearScreenshotQueueBtn.addEventListener('click', () => {
+        queuedScreenshotFiles = [];
+        renderScreenshotQueue();
+      });
+      el.screenshotDropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        el.screenshotDropzone.classList.add('is-hot');
+      });
+      el.screenshotDropzone.addEventListener('dragleave', () => {
+        el.screenshotDropzone.classList.remove('is-hot');
+      });
+      el.screenshotDropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        el.screenshotDropzone.classList.remove('is-hot');
+        if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files);
+      });
+      el.parseScreenshotsBtn.addEventListener('click', async () => {
+        if (queuedScreenshotFiles.length === 0) return;
+        await handleParseScreenshots(queuedScreenshotFiles);
+        queuedScreenshotFiles = [];
+        renderScreenshotQueue();
+      });
+
+      el.tabPainBoard.addEventListener('click', () => switchTab('painBoard'));
+      el.tabMatchups.addEventListener('click', () => switchTab('matchups'));
+
+      el.togglePainExplainerBtn.addEventListener('click', () => {
+        el.painExplainerPanel.classList.toggle('hidden');
+      });
+      el.closePainExplainerBtn.addEventListener('click', () => {
+        el.painExplainerPanel.classList.add('hidden');
+      });
+      el.jumpPainExplainerBtn.addEventListener('click', () => {
+        switchTab('painBoard');
+        el.painExplainerPanel.classList.remove('hidden');
+        el.painExplainerPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+
+      el.refreshPropsBtn.addEventListener('click', async () => {
+        await loadPropsForTopPlayers(true);
+        renderHedgeRadar();
+        renderParlayBuilder();
+      });
+
+      el.slipStakeInput.addEventListener('input', renderParlaySlip);
+      el.clearSlipBtn.addEventListener('click', () => {
+        state.parlaySlip = [];
+        renderParlaySlip();
+      });
+      el.copySlipBtn.addEventListener('click', copyParlaySlipToClipboard);
+
+      el.exportSlipBtn.addEventListener('click', openExportParlayModal);
+      el.closeExportModalBtn.addEventListener('click', () => el.exportParlayModal.classList.add('hidden'));
+      el.exportParlayModal.addEventListener('click', (e) => {
+        if (e.target === el.exportParlayModal) el.exportParlayModal.classList.add('hidden');
+      });
+      el.exportCopyTextBtn.addEventListener('click', () => {
+        copyParlaySlipToClipboard();
+        el.exportParlayModal.classList.add('hidden');
+      });
+      el.exportDownloadCsvBtn.addEventListener('click', downloadParlayCsv);
+      el.exportParlayModal.querySelectorAll('[data-export-book]').forEach((btn) => {
+        btn.addEventListener('click', () => exportToSportsbook(btn.dataset.exportBook));
+      });
+
+      el.openOddsSettingsBtn.addEventListener('click', () => {
+        el.demoOddsToggle.checked = state.useDemoOdds;
+        el.oddsApiKeyInput.value = state.oddsApiKey;
+        el.bookmakerSelect.value = state.preferredBook;
+        el.oddsQuotaText.textContent = `Remaining: ${state.oddsQuota.remaining} | Used: ${state.oddsQuota.used}`;
+        el.oddsSettingsModal.classList.remove('hidden');
+      });
+      el.closeOddsSettingsBtn.addEventListener('click', () => el.oddsSettingsModal.classList.add('hidden'));
+      el.oddsSettingsModal.addEventListener('click', (e) => {
+        if (e.target === el.oddsSettingsModal) el.oddsSettingsModal.classList.add('hidden');
+      });
+      el.clearOddsCacheBtn.addEventListener('click', () => {
+        localStorage.removeItem(ODDS_CACHE_KEY);
+        showBanner('Cleared 30-minute Odds API cache.', 'info');
+      });
+      el.saveOddsSettingsBtn.addEventListener('click', async () => {
+        state.oddsApiKey = el.oddsApiKeyInput.value.trim();
+        state.preferredBook = el.bookmakerSelect.value;
+        state.useDemoOdds = el.demoOddsToggle.checked;
+        localStorage.setItem(ODDS_KEY_STORAGE, state.oddsApiKey);
+        localStorage.setItem(ODDS_BOOK_STORAGE, state.preferredBook);
+        localStorage.setItem(ODDS_DEMO_STORAGE, String(state.useDemoOdds));
+        updateOddsModeUI();
+        el.oddsSettingsModal.classList.add('hidden');
+        if (state.painBoard.length > 0) {
+          await loadPropsForTopPlayers(true);
+          renderHedgeRadar();
+          renderParlayBuilder();
+        }
+      });
+
+      el.sortSelect.addEventListener('change', (e) => {
+        state.sortBy = e.target.value;
+        renderPainBoard();
+      });
+
+      el.riskToleranceGroup.querySelectorAll('button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.riskTolerance = btn.dataset.risk;
+          updateRiskButtons();
+          renderHedgeRadar();
+        });
+      });
+
+      el.whatIfToggle.addEventListener('change', (e) => {
+        state.whatIfOwnTop = e.target.checked;
+        recalculateAndRender();
+      });
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      el.tabPainBoard.className = tab === 'painBoard' ? 'tab is-active' : 'tab';
+      el.tabMatchups.className = tab === 'matchups' ? 'tab is-active' : 'tab';
+      el.painBoardView.classList.toggle('hidden', tab !== 'painBoard');
+      el.matchupsView.classList.toggle('hidden', tab !== 'matchups');
+    }
+
+    function updateOddsModeUI() {
+      if (state.useDemoOdds) {
+        el.oddsModeDot.className = 'dot dot-gold';
+        el.oddsModeBadge.textContent = 'Odds: DEMO';
+      } else {
+        el.oddsModeDot.className = 'dot dot-turf';
+        el.oddsModeBadge.textContent = 'Odds: LIVE';
+      }
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = reader.result;
+          resolve({ base64: result.includes(',') ? result.split(',')[1] : result, mimeType: file.type || 'image/png' });
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function extractMatchupFromImage(file) {
+      const { base64, mimeType } = await fileToBase64(file);
+      const res = await fetch('/.netlify/functions/screenshot', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mimeType, data: base64 }),
+      });
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(result.error || `Screenshot import failed (HTTP ${res.status}).`);
+      if (!result || (!result.userStarters && !result.oppStarters)) throw new Error('No matchup data returned.');
+      return result;
+    }
+
+    async function handleParseScreenshots(files) {
+      el.parseScreenshotsBtn.disabled = true;
+      el.screenshotParseStatus.classList.remove('hidden');
+      const week = Number(el.weekSelect.value) || 15;
+      const newLeagues = [];
+
+      try {
+        for (let i = 0; i < files.length; i++) {
+          el.screenshotParseStatusText.textContent = `Analyzing screenshot ${i + 1} of ${files.length}...`;
+          const parsed = await extractMatchupFromImage(files[i]);
+          const normalizeId = (name) => 'scr_' + String(name || 'player').toLowerCase().replace(/[^a-z0-9]+/g, '_');
+          newLeagues.push({
+            id: `screenshot_${Date.now()}_${i}`,
+            name: parsed.leagueName || `Screenshot League ${i + 1}`,
+            included: true,
+            pot: 100,
+            week,
+            userTeam: parsed.userTeam || 'Your Team',
+            userProj: Number(parsed.userProj) || 110,
+            oppTeam: parsed.oppTeam || 'Opponent',
+            oppProj: Number(parsed.oppProj) || 105,
+            userStarters: (parsed.userStarters || []).map((p) => ({ id: normalizeId(p.name), name: p.name || 'Unknown', pos: (p.pos || 'FLEX').toUpperCase(), team: (p.team || 'NFL').toUpperCase() })),
+            oppStarters: (parsed.oppStarters || []).map((p) => ({ id: normalizeId(p.name), name: p.name || 'Unknown', pos: (p.pos || 'FLEX').toUpperCase(), team: (p.team || 'NFL').toUpperCase() })),
+          });
+        }
+        state.leaguesData = el.appendScreenshotsToggle.checked ? [...state.leaguesData, ...newLeagues] : newLeagues;
+        el.screenshotModal.classList.add('hidden');
+        recalculateAndRender();
+        showBanner(`Imported ${newLeagues.length} matchup${newLeagues.length > 1 ? 's' : ''} from screenshots.`, 'success');
+      } catch (err) {
+        showBanner(`Failed to parse screenshot: ${err.message}`, 'error');
+      } finally {
+        el.screenshotParseStatus.classList.add('hidden');
+        el.parseScreenshotsBtn.disabled = false;
+      }
+    }
+
+    function loadSeanTuckerDemo() {
+      state.isDemoMode = true;
+      state.whatIfOwnTop = false;
+      el.whatIfToggle.checked = false;
+      state.expandedPlayerIds.clear();
+      const seanTucker = { id: 'p_sean_tucker', name: 'Sean Tucker', pos: 'RB', team: 'TB' };
+
+      state.leaguesData = [
+        {
+          id: 'demo_1', name: 'High-Stakes Dynasty', included: true, pot: 500, week: 15,
+          userTeam: 'Sunday Scaries FC', userProj: 118.4, oppTeam: 'Gridiron Reaper', oppProj: 114.2,
+          userStarters: [
+            { id: 'qb_allen', name: 'Josh Allen', pos: 'QB', team: 'BUF' },
+            { id: 'rb_bijan', name: 'Bijan Robinson', pos: 'RB', team: 'ATL' },
+            { id: 'wr_arsb', name: 'Amon-Ra St. Brown', pos: 'WR', team: 'DET' },
+            { id: 'te_mcbride', name: 'Trey McBride', pos: 'TE', team: 'ARI' },
+          ],
+          oppStarters: [
+            { id: 'qb_lamar', name: 'Lamar Jackson', pos: 'QB', team: 'BAL' },
+            seanTucker,
+            { id: 'wr_chase', name: "Ja'Marr Chase", pos: 'WR', team: 'CIN' },
+            { id: 'te_kittle', name: 'George Kittle', pos: 'TE', team: 'SF' },
+          ],
+        },
+        {
+          id: 'demo_2', name: 'Work League Playoffs', included: true, pot: 200, week: 15,
+          userTeam: 'Spread Sheet Heroes', userProj: 109.0, oppTeam: 'HR Nightmare', oppProj: 112.5,
+          userStarters: [
+            { id: 'qb_burrow', name: 'Joe Burrow', pos: 'QB', team: 'CIN' },
+            { id: 'rb_kyren', name: 'Kyren Williams', pos: 'RB', team: 'LAR' },
+            { id: 'wr_lamb', name: 'CeeDee Lamb', pos: 'WR', team: 'DAL' },
+            { id: 'te_bowers', name: 'Brock Bowers', pos: 'TE', team: 'LV' },
+          ],
+          oppStarters: [
+            { id: 'qb_hurts', name: 'Jalen Hurts', pos: 'QB', team: 'PHI' },
+            seanTucker,
+            { id: 'wr_jefferson', name: 'Justin Jefferson', pos: 'WR', team: 'MIN' },
+            { id: 'k_aubrey', name: 'Brandon Aubrey', pos: 'K', team: 'DAL' },
+          ],
+        },
+        {
+          id: 'demo_3', name: 'College Alumni Cup', included: true, pot: 100, week: 15,
+          userTeam: 'Fourth & Beer', userProj: 122.0, oppTeam: 'Frat House Legends', oppProj: 106.5,
+          userStarters: [
+            { id: 'qb_allen', name: 'Josh Allen', pos: 'QB', team: 'BUF' },
+            { id: 'rb_gibbs', name: 'Jahmyr Gibbs', pos: 'RB', team: 'DET' },
+            { id: 'wr_puka', name: 'Puka Nacua', pos: 'WR', team: 'LAR' },
+            { id: 'def_phi', name: 'PHI Defense', pos: 'DEF', team: 'PHI' },
+          ],
+          oppStarters: [
+            { id: 'qb_daniels', name: 'Jayden Daniels', pos: 'QB', team: 'WAS' },
+            seanTucker,
+            { id: 'wr_chase', name: "Ja'Marr Chase", pos: 'WR', team: 'CIN' },
+            { id: 'te_laporta', name: 'Sam LaPorta', pos: 'TE', team: 'DET' },
+          ],
+        },
+        {
+          id: 'demo_4', name: 'Casual Friends League', included: true, pot: 50, week: 15,
+          userTeam: 'Just Here For Fun', userProj: 131.0, oppTeam: 'Taco Supreme', oppProj: 98.4,
+          userStarters: [
+            { id: 'qb_love', name: 'Jordan Love', pos: 'QB', team: 'GB' },
+            { id: 'rb_saquon', name: 'Saquon Barkley', pos: 'RB', team: 'PHI' },
+            { id: 'wr_ajb', name: 'A.J. Brown', pos: 'WR', team: 'PHI' },
+            { id: 'k_butker', name: 'Harrison Butker', pos: 'K', team: 'KC' },
+          ],
+          oppStarters: [
+            { id: 'qb_purdy', name: 'Brock Purdy', pos: 'QB', team: 'SF' },
+            { id: 'rb_achane', name: "De'Von Achane", pos: 'RB', team: 'MIA' },
+            { id: 'wr_wilson', name: 'Garrett Wilson', pos: 'WR', team: 'NYJ' },
+            { id: 'def_bal', name: 'BAL Defense', pos: 'DEF', team: 'BAL' },
+          ],
+        },
+      ];
+
+      state.expandedPlayerIds.add('p_sean_tucker');
+      recalculateAndRender();
+      showBanner('Loaded 4-League Demo. Sean Tucker is facing you in 3 of 4 leagues ($800 exposed pot).', 'success');
+    }
+
+    function showBanner(msg, type = 'info') {
+      const styles = {
+        info: 'banner banner-info',
+        success: 'banner banner-success',
+        error: 'banner banner-error',
+      };
+      el.statusBanner.className = styles[type] || styles.info;
+      el.statusBanner.textContent = msg;
+      el.statusBanner.classList.remove('hidden');
+    }
+
+    function updateRiskButtons() {
+      el.riskToleranceGroup.querySelectorAll('button').forEach((btn) => {
+        btn.className = btn.dataset.risk === state.riskTolerance ? 'risk-btn is-active' : 'risk-btn';
+      });
+    }
+
+    async function fetchNFLState() {
+      try {
+        const res = await fetch(`${SLEEPER_BASE}/state/nfl`);
+        if (!res.ok) throw new Error('NFL state error');
+        const data = await res.json();
+        state.nflState = data;
+        el.nflStateBadge.innerHTML = `<span class="dot dot-turf"></span> NFL ${data.season} Week ${data.week}`;
+        if (data.week >= 1 && data.week <= 18) el.weekSelect.value = String(data.week);
+      } catch {
+        el.nflStateBadge.innerHTML = `<span class="dot dot-gold"></span> Offline Ready`;
+      }
+    }
+
+    function checkExistingPlayerCache() {
+      try {
+        const ts = Number(localStorage.getItem(PLAYERS_CACHE_TS_KEY) || 0);
+        const raw = localStorage.getItem(PLAYERS_CACHE_KEY);
+        if (raw && Date.now() - ts < CACHE_TTL_MS) {
+          state.playersMap = JSON.parse(raw);
+          el.cacheStatusBadge.textContent = `Players: Cached (${Object.keys(state.playersMap).length})`;
+        } else {
+          el.cacheStatusBadge.textContent = 'Players: Not cached';
+        }
+      } catch {
+        el.cacheStatusBadge.textContent = 'Players: Cache unavailable';
+      }
+    }
+
+    async function ensurePlayersMap() {
+      if (state.playersMap) return state.playersMap;
+      el.cacheStatusBadge.textContent = 'Players: Downloading...';
+      try {
+        const res = await fetch(`${SLEEPER_BASE}/players/nfl`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const full = await res.json();
+        const slim = {};
+        for (const [id, p] of Object.entries(full)) {
+          if (!p) continue;
+          const name = playerDisplayName(p, id);
+          if (!p.full_name && !p.first_name && !p.last_name && p.position !== 'DEF') continue;
+          slim[id] = { id, name, pos: p.position || 'FLEX', team: p.team || 'FA' };
+        }
+        state.playersMap = slim;
+        try {
+          localStorage.setItem(PLAYERS_CACHE_KEY, JSON.stringify(slim));
+          localStorage.setItem(PLAYERS_CACHE_TS_KEY, String(Date.now()));
+        } catch {}
+        el.cacheStatusBadge.textContent = `Players: Cached (${Object.keys(slim).length})`;
+        return slim;
+      } catch {
+        el.cacheStatusBadge.textContent = 'Players: Fallback';
+        return {};
+      }
+    }
+
+    async function handleFetchLeagues() {
+      const username = el.usernameInput.value.trim();
+      const season = el.seasonSelect.value;
+      const week = Number(el.weekSelect.value) || 15;
+      if (!username) {
+        showBanner('Please enter a Sleeper username first, or click "4-League Demo".', 'error');
+        return;
+      }
+
+      el.fetchLeaguesBtn.disabled = true;
+      el.fetchLeaguesBtn.textContent = 'Fetching...';
+      showBanner(`Looking up Sleeper user "${username}" for ${season} Week ${week}...`, 'info');
+
+      try {
+        const userRes = await fetch(`${SLEEPER_BASE}/user/${encodeURIComponent(username)}`);
+        if (!userRes.ok) throw new Error(`Sleeper user "${username}" not found.`);
+        const user = await userRes.json();
+        if (!user || !user.user_id) throw new Error(`Sleeper user "${username}" not found.`);
+        state.user = user;
+
+        const [leaguesRes, playersMap] = await Promise.all([
+          fetch(`${SLEEPER_BASE}/leagues/nfl/${season}/${user.user_id}`),
+          ensurePlayersMap(),
+        ]);
+        const leagues = await leaguesRes.json();
+        if (!Array.isArray(leagues) || leagues.length === 0) throw new Error(`No NFL leagues found for "${username}" in ${season}.`);
+
+        const loadedLeagues = [];
+        for (const lg of leagues) {
+          const [rostersRes, usersRes, matchupsRes] = await Promise.all([
+            fetch(`${SLEEPER_BASE}/league/${lg.league_id}/rosters`),
+            fetch(`${SLEEPER_BASE}/league/${lg.league_id}/users`),
+            fetch(`${SLEEPER_BASE}/league/${lg.league_id}/matchups/${week}`),
+          ]);
+          const rosters = await rostersRes.json();
+          const lgUsers = await usersRes.json();
+          const matchups = await matchupsRes.json();
+          if (!Array.isArray(rosters) || !Array.isArray(matchups)) continue;
+
+          const myRoster = rosters.find((r) => r.owner_id === user.user_id || (Array.isArray(r.co_owners) && r.co_owners.includes(user.user_id)));
+          if (!myRoster) continue;
+          const myMatchup = matchups.find((m) => m.roster_id === myRoster.roster_id);
+          if (!myMatchup || !myMatchup.matchup_id) continue;
+          const oppMatchup = matchups.find((m) => m.matchup_id === myMatchup.matchup_id && m.roster_id !== myRoster.roster_id);
+          if (!oppMatchup) continue;
+
+          const oppRoster = rosters.find((r) => r.roster_id === oppMatchup.roster_id);
+          const oppUser = oppRoster ? lgUsers.find((u) => u.user_id === oppRoster.owner_id) : null;
+          const myUserObj = lgUsers.find((u) => u.user_id === user.user_id);
+          const mapPlayer = (pid) => playersMap[pid] || { id: pid, name: pid, pos: 'FLEX', team: 'NFL' };
+
+          loadedLeagues.push({
+            id: lg.league_id,
+            name: lg.name || 'Sleeper League',
+            included: true,
+            pot: 100,
+            week,
+            userTeam: myUserObj?.metadata?.team_name || myUserObj?.display_name || username,
+            userProj: Number(myMatchup.points || 0) || 110,
+            oppTeam: oppUser?.metadata?.team_name || oppUser?.display_name || 'Opponent',
+            oppProj: Number(oppMatchup.points || 0) || 105,
+            userStarters: (myMatchup.starters || []).filter((s) => s && s !== '0').map(mapPlayer),
+            oppStarters: (oppMatchup.starters || []).filter((s) => s && s !== '0').map(mapPlayer),
+          });
+        }
+
+        if (loadedLeagues.length === 0) throw new Error(`No active matchups found in Week ${week}.`);
+        state.isDemoMode = false;
+        state.leaguesData = loadedLeagues;
+        recalculateAndRender();
+        showBanner(`Loaded ${loadedLeagues.length} active matchup${loadedLeagues.length > 1 ? 's' : ''} for ${username}.`, 'success');
+      } catch (err) {
+        showBanner(err.message || 'Failed to fetch Sleeper leagues.', 'error');
+      } finally {
+        el.fetchLeaguesBtn.disabled = false;
+        el.fetchLeaguesBtn.textContent = 'Fetch Leagues';
+      }
+    }
+
+    function getMatchupLeverage(userProj, oppProj) {
+      const diff = Math.abs(userProj - oppProj);
+      if (diff <= 10) return { mult: 1.25, label: 'Close Game' };
+      if (diff <= 25) return { mult: 1.0, label: 'Moderate' };
+      return { mult: 0.5, label: 'Blowout' };
+    }
+
+    function getPosVariance(pos) {
+      const map = { WR: 1.2, RB: 1.15, QB: 1.05, TE: 1.1, K: 0.7, DEF: 0.75 };
+      return map[(pos || '').toUpperCase()] || 1.0;
+    }
+
+    function recalculateAndRender() {
+      const activeLeagues = state.leaguesData.filter((l) => l.included);
+      const hasData = state.leaguesData.length > 0;
+
+      el.emptyState.classList.toggle('hidden', hasData);
+      el.mainWorkspace.classList.toggle('hidden', !hasData);
+      if (!hasData) return;
+
+      const totalPot = activeLeagues.reduce((s, l) => s + (Number(l.pot) || 0), 0);
+      const avgPot = activeLeagues.length > 0 ? totalPot / activeLeagues.length : 1;
+
+      el.activeLeagueCount.textContent = String(activeLeagues.length);
+      el.totalActivePot.textContent = `$${totalPot.toLocaleString()}`;
+      el.avgActivePot.textContent = `$${Math.round(avgPot).toLocaleString()}`;
+
+      const players = {};
+      const ensure = (p) => {
+        if (!players[p.id]) {
+          players[p.id] = { id: p.id, name: p.name, pos: p.pos, team: p.team, oppCount: 0, ownCount: 0, rawOppPain: 0, ownOffset: 0, exposedPot: 0, breakdown: [] };
+        }
+        return players[p.id];
+      };
+
+      for (const lg of activeLeagues) {
+        const wL = avgPot > 0 ? (Number(lg.pot) || 0) / avgPot : 1.0;
+        const lev = getMatchupLeverage(lg.userProj, lg.oppProj);
+        for (const p of lg.oppStarters) {
+          const rec = ensure(p);
+          const pain = round1(10 * wL * lev.mult * getPosVariance(p.pos));
+          rec.oppCount += 1;
+          rec.rawOppPain += pain;
+          rec.exposedPot += Number(lg.pot) || 0;
+          rec.breakdown.push({ leagueName: lg.name, pot: Number(lg.pot) || 0, wL: +wL.toFixed(2), levLabel: lev.label, levMult: lev.mult, impact: pain });
+        }
+        for (const p of lg.userStarters) {
+          const rec = ensure(p);
+          const relief = round1(10 * wL * lev.mult * getPosVariance(p.pos) * 0.85);
+          rec.ownCount += 1;
+          rec.ownOffset += relief;
+          rec.breakdown.push({ leagueName: lg.name, pot: Number(lg.pot) || 0, wL: +wL.toFixed(2), levLabel: lev.label, levMult: lev.mult, impact: -relief });
+        }
+      }
+
+      const board = Object.values(players)
+        .filter((p) => p.oppCount > 0)
+        .map((p) => ({ ...p, netExp: p.ownCount - p.oppCount, netPain: round1(Math.max(0, p.rawOppPain - p.ownOffset)) }))
+        .sort((a, b) => b.netPain - a.netPain);
+
+      if (state.whatIfOwnTop && board.length > 0) {
+        const top = board[0];
+        top.ownCount += 1;
+        top.netExp += 1;
+        const relief = round1(10 * getPosVariance(top.pos) * 0.85);
+        top.netPain = round1(Math.max(0, top.netPain - relief));
+        top.breakdown.push({ leagueName: 'Simulated League', pot: Math.round(avgPot), wL: 1.0, levLabel: 'Sim', levMult: 1.0, impact: -relief });
+        board.sort((a, b) => b.netPain - a.netPain);
+      }
+
+      state.painBoard = board;
+      renderLeaguesConfig();
+      renderPainBoard();
+      renderMatchupsView();
+      loadPropsForTopPlayers(false).then(() => {
+        renderHedgeRadar();
+        renderParlayBuilder();
+      });
+    }
+
+    function renderLeaguesConfig() {
+      el.leaguesConfigGrid.innerHTML = state.leaguesData.map((lg, idx) => `
+        <div class="league-card ${lg.included ? '' : 'is-off'}">
+          <label>
+            <input type="checkbox" data-league-toggle="${idx}" ${lg.included ? 'checked' : ''} />
+            <span class="name">${lg.name}</span>
+          </label>
+          <div class="pot-row">
+            <span>Pot ($)</span>
+            <input type="number" min="0" step="10" data-league-pot="${idx}" value="${lg.pot}" />
+          </div>
+          <div class="league-meta">
+            <span>${lg.userProj.toFixed(1)} vs ${lg.oppProj.toFixed(1)}</span>
+            <span class="lev-tag">${getMatchupLeverage(lg.userProj, lg.oppProj).label}</span>
+          </div>
+        </div>
+      `).join('');
+
+      el.leaguesConfigGrid.querySelectorAll('[data-league-toggle]').forEach((cb) => {
+        cb.addEventListener('change', (e) => {
+          state.leaguesData[Number(e.target.dataset.leagueToggle)].included = e.target.checked;
+          recalculateAndRender();
+        });
+      });
+      el.leaguesConfigGrid.querySelectorAll('[data-league-pot]').forEach((inp) => {
+        inp.addEventListener('change', (e) => {
+          state.leaguesData[Number(e.target.dataset.leaguePot)].pot = Math.max(0, Number(e.target.value) || 0);
+          recalculateAndRender();
+        });
+      });
+    }
+
+    function renderPainBoard() {
+      const sorted = [...state.painBoard];
+      if (state.sortBy === 'oppCountDesc') sorted.sort((a, b) => b.oppCount - a.oppCount || b.netPain - a.netPain);
+      else if (state.sortBy === 'netExpAsc') sorted.sort((a, b) => a.netExp - b.netExp || b.netPain - a.netPain);
+      else if (state.sortBy === 'nameAsc') sorted.sort((a, b) => a.name.localeCompare(b.name));
+      else sorted.sort((a, b) => b.netPain - a.netPain);
+
+      const maxPain = Math.max(1, ...sorted.map((p) => p.netPain));
+      el.painBoardBody.innerHTML = sorted.map((p, idx) => {
+        const pct = Math.min(100, Math.round((p.netPain / maxPain) * 100));
+        const expanded = state.expandedPlayerIds.has(p.id);
+        const barColor = pct >= 75 ? 'bar-high' : pct >= 45 ? 'bar-mid' : 'bar-low';
+        const mainRow = `
+          <tr data-player-row="${p.id}">
+            <td style="text-align:center" class="muted">${idx + 1}</td>
+            <td>
+              <div class="player-name">${p.name}</div>
+              <div class="player-sub">${p.pos} · ${p.team}</div>
+            </td>
+            <td>
+              <span class="exp-pill">vs: <strong class="vs">${p.oppCount}</strong> | own: <strong class="own">${p.ownCount}</strong> | net: <strong>${p.netExp}</strong></span>
+            </td>
+            <td>
+              <div class="pain-cell">
+                <div class="bar"><span class="${barColor}" style="width:${pct}%"></span></div>
+                <span class="pain-score">${p.netPain.toFixed(1)}</span>
+              </div>
+            </td>
+            <td class="pot-cell">$${p.exposedPot.toLocaleString()}</td>
+          </tr>`;
+        if (!expanded) return mainRow;
+        return mainRow + `
+          <tr class="breakdown-row">
+            <td colspan="5">
+              <div class="field-label">League-by-League Breakdown</div>
+              <div class="breakdown-grid">
+                ${p.breakdown.map((b) => `
+                  <div class="breakdown-item">
+                    <div>
+                      <div>${b.leagueName}</div>
+                      <div class="fine">$${b.pot} pot (${b.wL}x) · ${b.levLabel} (${b.levMult}x)</div>
+                    </div>
+                    <span class="${b.impact > 0 ? 'impact-pos' : 'impact-neg'}">${b.impact > 0 ? '+' : ''}${b.impact.toFixed(1)}</span>
+                  </div>`).join('')}
+              </div>
+            </td>
+          </tr>`;
+      }).join('');
+
+      el.painBoardBody.querySelectorAll('[data-player-row]').forEach((row) => {
+        row.addEventListener('click', () => {
+          const pid = row.dataset.playerRow;
+          if (state.expandedPlayerIds.has(pid)) state.expandedPlayerIds.delete(pid);
+          else state.expandedPlayerIds.add(pid);
+          renderPainBoard();
+        });
+      });
+    }
+
+    function renderMatchupsView() {
+      el.matchupsView.innerHTML = state.leaguesData.map((lg) => `
+        <div class="panel matchup">
+          <div class="matchup-head">
+            <div>
+              <h4>${lg.name}</h4>
+              <p class="lede">Pot: $${lg.pot} · Week ${lg.week} · ${getMatchupLeverage(lg.userProj, lg.oppProj).label}</p>
+            </div>
+            <span class="scoreline ${lg.userProj >= lg.oppProj ? 'score-up' : 'score-down'}">${lg.userProj.toFixed(1)} – ${lg.oppProj.toFixed(1)}</span>
+          </div>
+          <div class="sides">
+            <div>
+              <div class="side-label side-you">${lg.userTeam} (You)</div>
+              ${lg.userStarters.map((p) => `<div class="starter"><span>${p.name}</span><span>${p.pos} · ${p.team}</span></div>`).join('')}
+            </div>
+            <div>
+              <div class="side-label side-opp">${lg.oppTeam} (Opp)</div>
+              ${lg.oppStarters.map((p) => `<div class="starter"><span>${p.name}</span><span>${p.pos} · ${p.team}</span></div>`).join('')}
+            </div>
+          </div>
+        </div>`).join('');
+    }
+
+    function generateDemoPropsForPlayer(p) {
+      const pos = (p.pos || 'FLEX').toUpperCase();
+      if (pos === 'QB') return [
+        { id: `${p.id}_td`, playerId: p.id, playerName: p.name, market: 'Anytime TD', label: `${p.name} Anytime TD`, line: '0.5', odds: 240, source: 'DEMO', book: 'Simulated' },
+        { id: `${p.id}_yds`, playerId: p.id, playerName: p.name, market: 'Pass Yds', label: `${p.name} Over 249.5 Pass Yds`, line: '249.5', odds: -115, source: 'DEMO', book: 'Simulated' },
+        { id: `${p.id}_alt`, playerId: p.id, playerName: p.name, market: 'Alt Pass Yds', label: `${p.name} 300+ Pass Yds`, line: '300+', odds: 210, source: 'DEMO', book: 'Simulated' },
+      ];
+      if (pos === 'RB') return [
+        { id: `${p.id}_td`, playerId: p.id, playerName: p.name, market: 'Anytime TD', label: `${p.name} Anytime TD`, line: '0.5', odds: 135, source: 'DEMO', book: 'Simulated' },
+        { id: `${p.id}_yds`, playerId: p.id, playerName: p.name, market: 'Rush Yds', label: `${p.name} Over 59.5 Rush Yds`, line: '59.5', odds: -110, source: 'DEMO', book: 'Simulated' },
+        { id: `${p.id}_alt`, playerId: p.id, playerName: p.name, market: 'Alt Rush Yds', label: `${p.name} 85+ Rush Yds`, line: '85+', odds: 245, source: 'DEMO', book: 'Simulated' },
+      ];
+      return [
+        { id: `${p.id}_td`, playerId: p.id, playerName: p.name, market: 'Anytime TD', label: `${p.name} Anytime TD`, line: '0.5', odds: 155, source: 'DEMO', book: 'Simulated' },
+        { id: `${p.id}_yds`, playerId: p.id, playerName: p.name, market: 'Rec Yds', label: `${p.name} Over 64.5 Rec Yds`, line: '64.5', odds: -110, source: 'DEMO', book: 'Simulated' },
+        { id: `${p.id}_alt`, playerId: p.id, playerName: p.name, market: 'Alt Rec Yds', label: `${p.name} 100+ Rec Yds`, line: '100+', odds: 260, source: 'DEMO', book: 'Simulated' },
+      ];
+    }
+
+    async function loadPropsForTopPlayers(forceRefresh = false) {
+      const players = state.painBoard.slice(0, 6);
+      const fillDemo = () => {
+        for (const p of players) {
+          if (!state.playerPropsMap[p.id] || forceRefresh) state.playerPropsMap[p.id] = generateDemoPropsForPlayer(p);
+        }
+      };
+      if (state.useDemoOdds || !players.length) {
+        fillDemo();
+        updateOddsModeUI();
+        return;
+      }
+      try {
+        const res = await fetch('/.netlify/functions/odds', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            bookmaker: state.preferredBook || 'best',
+            players: players.map((p) => ({ id: p.id, name: p.name, pos: p.pos, team: p.team })),
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `Live odds failed (HTTP ${res.status}).`);
+        for (const p of players) {
+          const live = data.props && data.props[p.id];
+          state.playerPropsMap[p.id] = (live && live.length) ? live : generateDemoPropsForPlayer(p);
+        }
+        if (data.quota) {
+          state.oddsQuota = data.quota;
+          if (el.oddsQuotaText) el.oddsQuotaText.textContent = `Remaining: ${data.quota.remaining} | Used: ${data.quota.used}`;
+        }
+        state.useDemoOdds = false;
+        updateOddsModeUI();
+      } catch (err) {
+        fillDemo();
+        state.useDemoOdds = true;
+        updateOddsModeUI();
+        if (forceRefresh) showBanner(err.message || 'Live odds are unavailable, so demo odds are showing.', 'error');
+      }
+    }
+
+    function renderHedgeRadar() {
+      const top3 = state.painBoard.slice(0, 3);
+      const mults = RISK_MULTIPLIERS[state.riskTolerance] || RISK_MULTIPLIERS.balanced;
+      el.hedgeRadarList.innerHTML = top3.map((p, idx) => {
+        const props = state.playerPropsMap[p.id] || generateDemoPropsForPlayer(p);
+        const floorStake = Math.max(5, Math.round(p.exposedPot * mults.floor));
+        const ceilStake = Math.max(5, Math.round(p.exposedPot * mults.ceiling));
+        return `
+          <div class="threat ${idx === 0 ? 'rank-1' : ''}">
+            <div class="threat-top">
+              <div>
+                <div class="rank">Threat ${idx + 1}</div>
+                <div class="threat-name">${p.name}</div>
+                <div class="lede">vs You: ${p.oppCount} · Exposed: $${p.exposedPot.toLocaleString()}</div>
+              </div>
+              <div class="pain-num">${p.netPain.toFixed(1)}</div>
+            </div>
+            <div>
+              ${props.slice(0, 2).map((prop, pi) => `
+                <div class="prop-row">
+                  <div>
+                    <div class="prop-label">${prop.label}</div>
+                    <div class="prop-meta">Suggested: $${pi === 0 ? floorStake : ceilStake} · ${formatAmericanOdds(prop.odds)}</div>
+                  </div>
+                  <button data-add-leg="${prop.id}" data-leg-player="${p.id}" class="add-leg" type="button">+ Slip</button>
+                </div>`).join('')}
+            </div>
+          </div>`;
+      }).join('');
+
+      el.hedgeRadarList.querySelectorAll('[data-add-leg]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const leg = (state.playerPropsMap[btn.dataset.legPlayer] || []).find((x) => x.id === btn.dataset.addLeg);
+          if (leg) addLegToSlip(leg);
+        });
+      });
+    }
+
+    function americanToDecimal(odds) { return odds > 0 ? 1 + odds / 100 : 1 + 100 / Math.abs(odds); }
+    function decimalToAmerican(dec) { return dec >= 2 ? Math.round((dec - 1) * 100) : Math.round(-100 / (dec - 1)); }
+    function formatAmericanOdds(odds) { return odds > 0 ? `+${odds}` : `${odds}`; }
+
+    function addLegToSlip(leg) {
+      if (state.parlaySlip.some((l) => l.id === leg.id)) return;
+      state.parlaySlip.push(leg);
+      renderParlaySlip();
+    }
+
+    function renderParlayBuilder() {
+      const top3 = state.painBoard.slice(0, 3);
+      if (top3.length === 0) {
+        el.recommendedParlaysGrid.innerHTML = '';
+        renderParlaySlip();
+        return;
+      }
+
+      const templates = [
+        { title: 'Nightmare Scenario', desc: 'All top threats score a TD.', legs: top3.map((p) => (state.playerPropsMap[p.id] || generateDemoPropsForPlayer(p))[0]) },
+        { title: 'Floor Shield', desc: 'Yardage overs for top 2 threats.', legs: top3.slice(0, 2).map((p) => (state.playerPropsMap[p.id] || generateDemoPropsForPlayer(p))[1]) },
+        { title: 'Ceiling Insurance', desc: 'Alt yardage spike legs.', legs: top3.map((p) => (state.playerPropsMap[p.id] || generateDemoPropsForPlayer(p))[2]) },
+      ];
+
+      el.recommendedParlaysGrid.innerHTML = templates.map((tpl, idx) => {
+        const dec = tpl.legs.reduce((acc, l) => acc * americanToDecimal(l.odds), 1);
+        const am = decimalToAmerican(dec);
+        return `
+          <div class="preset">
+            <div>
+              <div class="preset-top">
+                <div>
+                  <h4>${tpl.title}</h4>
+                  <p class="lede">${tpl.desc}</p>
+                </div>
+                <span class="odds-pill">${formatAmericanOdds(am)}</span>
+              </div>
+              <ul>
+                ${tpl.legs.map((l) => `<li><span>${l.label}</span><span>${formatAmericanOdds(l.odds)}</span></li>`).join('')}
+              </ul>
+            </div>
+            <button data-load-template="${idx}" class="load-preset" type="button">Load into Slip</button>
+          </div>`;
+      }).join('');
+
+      el.recommendedParlaysGrid.querySelectorAll('[data-load-template]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tpl = templates[Number(btn.dataset.loadTemplate)];
+          if (tpl) {
+            state.parlaySlip = [...tpl.legs];
+            renderParlaySlip();
+          }
+        });
+      });
+
+      renderParlaySlip();
+    }
+
+    function renderParlaySlip() {
+      const count = state.parlaySlip.length;
+      el.slipCountBadge.textContent = String(count);
+
+      if (count === 0) {
+        el.parlaySlipLegs.innerHTML = `<div class="empty-slip">No legs selected yet. Click "+ Slip" in the Hedge Radar or "Load into Slip" above.</div>`;
+        el.parlaySlipSummary.classList.add('hidden');
+        return;
+      }
+
+      el.parlaySlipLegs.innerHTML = state.parlaySlip.map((leg, idx) => `
+        <div class="leg">
+          <div>
+            <span class="player-name">${leg.label}</span>
+            <span class="leg-odds">${formatAmericanOdds(leg.odds)}</span>
+          </div>
+          <button data-remove-leg="${idx}" class="remove-leg" type="button">Remove</button>
+        </div>`).join('');
+
+      el.parlaySlipLegs.querySelectorAll('[data-remove-leg]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.parlaySlip.splice(Number(btn.dataset.removeLeg), 1);
+          renderParlaySlip();
+        });
+      });
+
+      const dec = state.parlaySlip.reduce((acc, l) => acc * americanToDecimal(l.odds), 1);
+      const am = decimalToAmerican(dec);
+      const implied = (1 / dec) * 100;
+      const stake = Math.max(0, Number(el.slipStakeInput.value) || 0);
+      const payout = stake * dec;
+      const uniquePlayers = new Set(state.parlaySlip.map((l) => l.playerName));
+
+      el.slipCombinedOdds.textContent = formatAmericanOdds(am);
+      el.slipImpliedProb.textContent = `Implied: ${implied.toFixed(1)}%`;
+      el.slipToWin.textContent = `$${(payout - stake).toFixed(2)}`;
+      el.slipTotalPayout.textContent = `Total: $${payout.toFixed(2)}`;
+      el.slipPainCovered.textContent = `${uniquePlayers.size} player${uniquePlayers.size > 1 ? 's' : ''}: ${Array.from(uniquePlayers).join(', ')}`;
+      el.parlaySlipSummary.classList.remove('hidden');
+    }
+
+    function copyParlaySlipToClipboard() {
+      if (state.parlaySlip.length === 0) return;
+      const text = [
+        `Hedge Your Matchup Parlay Slip (${el.slipCombinedOdds.textContent})`,
+        ...state.parlaySlip.map((l) => `- ${l.label} (${formatAmericanOdds(l.odds)})`),
+        `Stake: $${el.slipStakeInput.value} | To Win: ${el.slipToWin.textContent}`,
+      ].join('\n');
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showBanner('Copied parlay slip to clipboard!', 'success'); } catch { showBanner('Could not copy slip.', 'error'); }
+      document.body.removeChild(ta);
+    }
+
+    function openExportParlayModal() {
+      if (state.parlaySlip.length === 0) {
+        showBanner('Add at least one leg to your Custom Parlay Slip first.', 'info');
+        return;
+      }
+      el.exportSummaryTitle.textContent = `${state.parlaySlip.length}-Leg Parlay`;
+      el.exportSummaryOdds.textContent = el.slipCombinedOdds.textContent || '+0';
+      el.exportSummaryLegs.innerHTML = state.parlaySlip.map((l) => `<div class="queue-item"><span>${l.label}</span><span class="muted">${formatAmericanOdds(l.odds)}</span></div>`).join('');
+      el.exportParlayModal.classList.remove('hidden');
+    }
+
+    function exportToSportsbook(bookKey) {
+      const book = SPORTSBOOK_URLS[bookKey];
+      if (!book || state.parlaySlip.length === 0) return;
+      copyParlaySlipToClipboard();
+      window.open(book.url, '_blank', 'noopener,noreferrer');
+      el.exportParlayModal.classList.add('hidden');
+      showBanner(`Copied slip & opened ${book.name} NFL!`, 'success');
+    }
+
+    function downloadParlayCsv() {
+      if (state.parlaySlip.length === 0) return;
+      const rows = [
+        ['Player', 'Market', 'Selection', 'Line', 'Odds', 'Source'],
+        ...state.parlaySlip.map((l) => [`"${(l.playerName || '').replace(/"/g, '""')}"`, `"${(l.market || '').replace(/"/g, '""')}"`, `"${(l.label || '').replace(/"/g, '""')}"`, `"${l.line || ''}"`, formatAmericanOdds(l.odds), l.source || 'DEMO']),
+      ];
+      const blob = new Blob([rows.map((r) => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'hedge-your-matchup-parlay.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      el.exportParlayModal.classList.add('hidden');
+      showBanner('Downloaded parlay slip as CSV.', 'success');
+    }
+
+    init();
+  </script>
+</body>
+</html>
