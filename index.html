@@ -1042,7 +1042,7 @@
         <div>
           <label for="oddsApiKeyInput" class="field-label">The Odds API Key (v4)</label>
           <input id="oddsApiKeyInput" type="password" placeholder="Set on the server, not in this page" disabled />
-          <p class="fine">Live odds use the ODDS_API_KEY saved in Netlify. Visitors never see or paste that key.</p>
+          <p class="fine">Live odds use the ODDS_API_KEY saved in Cloudflare. Visitors never see or paste that key.</p>
         </div>
         <div>
           <label for="bookmakerSelect" class="field-label">Preferred US Bookmaker</label>
@@ -1467,7 +1467,7 @@
 
     async function extractMatchupFromImage(file) {
       const { base64, mimeType } = await fileToBase64(file);
-      const res = await fetch('/.netlify/functions/screenshot', {
+      const res = await fetch('/api/screenshot', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ mimeType, data: base64 }),
@@ -1971,7 +1971,7 @@
         return;
       }
       try {
-        const res = await fetch('/.netlify/functions/odds', {
+        const res = await fetch('/api/odds', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
