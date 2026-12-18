@@ -2260,7 +2260,7 @@
                 <div class="prop-row">
                   <div>
                     <div class="prop-label">${prop.label}</div>
-                    <div class="prop-meta">Suggested: $${pi === 0 ? floorStake : ceilStake} · ${formatAmericanOdds(prop.odds)}</div>
+                    <div class="prop-meta">Suggested: $${pi === 0 ? floorStake : ceilStake} · ${formatAmericanOdds(prop.odds)} · ${prop.source === 'LIVE' ? prop.book : 'DEMO (fallback)'}</div>
                   </div>
                   <button data-add-leg="${prop.id}" data-leg-player="${p.id}" class="add-leg" type="button">+ Slip</button>
                 </div>`).join('')}
