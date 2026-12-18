@@ -1596,7 +1596,7 @@
     // Shrink big phone screenshots so Gemini reads them faster and is less likely to time out.
     // Falls back to the original file if the browser cannot resize it.
     async function prepareScreenshot(file) {
-      const MAX_SIDE = 1600;
+      const MAX_SIDE = 1280;
       try {
         const url = URL.createObjectURL(file);
         const img = await new Promise((resolve, reject) => {
