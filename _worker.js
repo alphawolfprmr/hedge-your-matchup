@@ -522,8 +522,41 @@ function handleOdds_leg(player, suffix, market, label, line, row) {
   };
 }
 
+const PLAYER_NAME_ALIASES = {
+  gabedavis: 'gabrieldavis',
+  camward: 'cameronward',
+  hollywoodbrown: 'marquisebrown',
+  chigokonkwo: 'chigoziemokonkwo',
+  tjhockenson: 'tjockenson',
+  kenwalker: 'kennethwalker',
+  joshpalmer: 'joshuapalmer',
+  deandrehopkins: 'deandrehopkins',
+  bamknight: 'zonovanknight',
+  tankdell: 'nathanieldell',
+  mikedavis: 'mikedavis',
+};
+
 function handleOdds_norm(value) {
-  return String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  let clean = String(value || '')
+    // 1. Convert accented letters (e.g. é -> e)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    // 2. Lowercase and turn curly/straight apostrophes and hyphens into nothing or spaces
+    .toLowerCase()
+    .replace(/[\u2018\u2019'`]/g, '')
+    .replace(/[-]/g, ' ')
+    // 3. Remove periods (A.J. -> AJ, D.J. -> DJ) and extra symbols
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  // 4. Strip common name suffixes at the end (jr, sr, ii, iii, iv, v)
+  clean = clean.replace(/\b(jr|sr|ii|iii|iv|v)\b$/g, '').trim();
+
+  // 5. Collapse spaces and check common nickname/spelling aliases
+  const compact = clean.replace(/\s+/g, '');
+  return PLAYER_NAME_ALIASES[compact] || compact;
+}
 }
 function handleOdds_quotaFrom(res) {
   const remaining = res.headers.get('x-requests-remaining');
