@@ -22,11 +22,9 @@ function toResponse(result) {
 }
 
 const MODEL = 'gemini-3-flash-preview';
-// Tried if the main model is unavailable or keeps timing out.
 const FALLBACK_MODELS = ['gemini-2.5-flash'];
-// Per-attempt limit so a slow Gemini call becomes a clear, retryable error
-// instead of hanging until Cloudflare gives up with a 524 page.
-const GEMINI_TIMEOUT_MS = 30000;
+// Faster timeout per try so slow calls fail fast and move straight to the backup model.
+const GEMINI_TIMEOUT_MS = 15000;
 
 const PROMPT = `Extract the fantasy football matchup from this screenshot. It shows two fantasy teams playing each other.
 The first team (usually on the left or top) goes in teamA. The second team (usually on the right or bottom) goes in teamB.
@@ -39,8 +37,18 @@ Do not invent players who are not visible. If the image is not a fantasy matchup
 const STARTER_SCHEMA = { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, pos: { type: 'STRING' }, team: { type: 'STRING' } } } };
 const TEAM_SCHEMA = { type: 'OBJECT', nullable: true, properties: { name: { type: 'STRING' }, proj: { type: 'NUMBER', nullable: true }, starters: STARTER_SCHEMA } };
 
-function geminiRequestBody(mimeType, data, withSchema) {
-  const generationConfig = { responseMimeType: 'application/json', temperature: 0 };
+function geminiRequestBody(model, mimeType, data, withSchema) {
+  const generationConfig = {
+    responseMimeType: 'application/json',
+    temperature: 0,
+    maxOutputTokens: 2048,
+  };
+  // Disable deep "thinking" so OCR returns in ~2-4 seconds instead of timing out.
+  if (model.startsWith('gemini-3')) {
+    generationConfig.thinkingConfig = { thinkingLevel: 'minimal' };
+  } else if (model.startsWith('gemini-2.5')) {
+    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  }
   if (withSchema) {
     generationConfig.responseSchema = {
       type: 'OBJECT',
@@ -90,26 +98,22 @@ async function handleScreenshot(event, env) {
   if (!/^image\/(png|jpeg|jpg|webp|gif)$/i.test(mimeType)) return handleScreenshot_json(400, { error: 'Upload a PNG, JPG, or WEBP screenshot.' });
   if (!data || data.length > 6_000_000) return handleScreenshot_json(400, { error: 'That screenshot is missing or too large.' });
 
-  // Attempt plan: main model with schema, main model without schema (in case the
-  // schema was rejected or the answer was unusable), then a fallback model.
+  // Streamlined attempt plan: main model with schema, then immediately try fallback model.
   const attempts = [
     { model: MODEL, schema: true },
-    { model: MODEL, schema: false },
     ...FALLBACK_MODELS.map((model) => ({ model, schema: true })),
+    { model: FALLBACK_MODELS[0], schema: false },
   ];
   let lastError = null;
   let sawTimeout = false;
-  let timeouts = 0;
 
   for (let i = 0; i < attempts.length; i++) {
     const attempt = attempts[i];
-    if (timeouts >= 2 && attempt.model === MODEL) continue; // after two slow calls, move to the fallback model
-    const res = await callGemini(attempt.model, apiKey, geminiRequestBody(mimeType, data, attempt.schema));
+    const res = await callGemini(attempt.model, apiKey, geminiRequestBody(attempt.model, mimeType, data, attempt.schema));
 
     if (res.timedOut) {
       sawTimeout = true;
-      timeouts++;
-      lastError = { status: 504, body: { error: 'Gemini took too long to read that screenshot. Try again, or crop the screenshot to just the matchup.' } };
+      lastError = { status: 504, body: { error: 'Gemini took too long to read that screenshot. Try cropping it to just the starting lineups.' } };
       continue;
     }
 
@@ -129,7 +133,7 @@ async function handleScreenshot(event, env) {
         continue;
       }
       if (TRANSIENT.includes(res.status)) {
-        if ([408, 504, 522, 524].includes(res.status)) { sawTimeout = true; timeouts++; }
+        if ([408, 504, 522, 524].includes(res.status)) sawTimeout = true;
         lastError = { status: 504, body: { error: `Gemini could not read that screenshot in time (HTTP ${res.status}). Try again in a moment.`, detail } };
         continue;
       }
@@ -286,8 +290,6 @@ function findReason(value) {
   return '';
 }
 
-// Turn whatever shape Gemini returned into
-// { leagueName, teamA:{name,proj,starters}, teamB:{...}, userTeam, userProj, userStarters, oppTeam, oppProj, oppStarters }
 function normalizeMatchup(input, depth = 0) {
   const value = input;
   if (typeof value === 'string' && depth < 3) {
@@ -347,7 +349,6 @@ function normalizeMatchup(input, depth = 0) {
       teamA = teamFrom(aVal, typeof aName === 'string' ? aName : '', aProj, aStart);
       teamB = teamFrom(bVal, typeof bName === 'string' ? bName : '', bProj, bStart);
 
-      // Flat list of players tagged with a side.
       if (!teamA.starters.length && !teamB.starters.length) {
         const flat = pick(value, ['players', 'starters', 'lineup']);
         if (Array.isArray(flat)) {
@@ -375,7 +376,6 @@ function normalizeMatchup(input, depth = 0) {
     leagueName,
     teamA,
     teamB,
-    // Kept for compatibility: teamA is treated as "You" until the user picks.
     userTeam: teamA.name,
     userProj: teamA.proj,
     userStarters: teamA.starters,
