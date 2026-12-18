@@ -1725,7 +1725,15 @@
 
     function finishScreenshotImport(items) {
       const week = Number(el.weekSelect.value) || 15;
-      const normalizeId = (name) => 'scr_' + String(name || 'player').toLowerCase().replace(/[^a-z0-9]+/g, '_');
+      const normalizePlayerName = (name) => String(name || '')
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .toLowerCase()
+  .replace(/[\u2018\u2019'`]/g, '')
+  .replace(/[^a-z0-9\s]/g, ' ')
+  .replace(/\b(jr|sr|ii|iii|iv|v)\b/g, '')
+  .replace(/\s+/g, ' ')
+  .trim();
+const normalizeId = (name) => 'scr_' + normalizePlayerName(name).replace(/\s+/g, '_');
       const mapStarters = (list) => list.map((p) => ({ id: normalizeId(p.name), name: p.name || 'Unknown', pos: (p.pos || 'FLEX').toUpperCase(), team: (p.team || 'NFL').toUpperCase() }));
       const newLeagues = items.map((item, i) => {
         const me = item.teams[item.mine === 1 ? 1 : 0];
