@@ -1217,7 +1217,7 @@
     const SPORTSBOOK_URLS = {
       fanduel: { name: 'FanDuel', url: 'https://sportsbook.fanduel.com/navigation/nfl' },
       draftkings: { name: 'DraftKings', url: 'https://sportsbook.draftkings.com/leagues/football/nfl' },
-      betmgm: { name: 'BetMGM', url: 'https://sports.betmgm.com/en/sports/football-11/betting/usa-9/nfl-35' },
+      betmgm: { name: 'BetMGM', url: 'https://sportsbook.betmgm.com/en/sports/football-11/betting/usa-9/nfl-35' },
       caesars: { name: 'Caesars', url: 'https://sportsbook.caesars.com/us/ny/bet/americanfootball/events/all' },
     };
 
@@ -1593,8 +1593,6 @@
       });
     }
 
-    // Shrink big phone screenshots so Gemini reads them faster and is less likely to time out.
-    // Falls back to the original file if the browser cannot resize it.
     async function prepareScreenshot(file) {
       const MAX_SIDE = 1280;
       try {
@@ -1629,7 +1627,6 @@
         }
         URL.revokeObjectURL(url);
         if (!/^image\/(png|jpeg|jpg|webp|gif)$/i.test(out.mimeType)) {
-          // e.g. HEIC converted by the browser, or unknown type: re-encode as JPEG
           const c = makeCanvas(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)));
           c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
           const dataUrl = c.toDataURL('image/jpeg', 0.88);
@@ -1650,7 +1647,6 @@
           { name: result.teamB.name || result.oppTeam || '', proj: result.teamB.proj ?? null, starters: norm(result.teamB.starters) },
         ];
       }
-      // Older response shape
       const a = result && (result.userStarters || result.user_starters || result.myStarters);
       const b = result && (result.oppStarters || result.opp_starters || result.opponentStarters);
       if (!a && !b) return null;
@@ -1726,14 +1722,14 @@
     function finishScreenshotImport(items) {
       const week = Number(el.weekSelect.value) || 15;
       const normalizePlayerName = (name) => String(name || '')
-  .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-  .toLowerCase()
-  .replace(/[\u2018\u2019'`]/g, '')
-  .replace(/[^a-z0-9\s]/g, ' ')
-  .replace(/\b(jr|sr|ii|iii|iv|v)\b/g, '')
-  .replace(/\s+/g, ' ')
-  .trim();
-const normalizeId = (name) => 'scr_' + normalizePlayerName(name).replace(/\s+/g, '_');
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[\u2018\u2019'`]/g, '')
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/\b(jr|sr|ii|iii|iv|v)\b/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const normalizeId = (name) => 'scr_' + normalizePlayerName(name).replace(/\s+/g, '_');
       const mapStarters = (list) => list.map((p) => ({ id: normalizeId(p.name), name: p.name || 'Unknown', pos: (p.pos || 'FLEX').toUpperCase(), team: (p.team || 'NFL').toUpperCase() }));
       const newLeagues = items.map((item, i) => {
         const me = item.teams[item.mine === 1 ? 1 : 0];
