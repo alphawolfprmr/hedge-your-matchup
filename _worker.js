@@ -23,7 +23,6 @@ function toResponse(result) {
 
 const MODEL = 'gemini-3-flash-preview';
 const FALLBACK_MODELS = ['gemini-2.5-flash'];
-// Faster timeout per try so slow calls fail fast and move straight to the backup model.
 const GEMINI_TIMEOUT_MS = 15000;
 
 const PROMPT = `Extract the fantasy football matchup from this screenshot. It shows two fantasy teams playing each other.
@@ -43,7 +42,6 @@ function geminiRequestBody(model, mimeType, data, withSchema) {
     temperature: 0,
     maxOutputTokens: 2048,
   };
-  // Disable deep "thinking" so OCR returns in ~2-4 seconds instead of timing out.
   if (model.startsWith('gemini-3')) {
     generationConfig.thinkingConfig = { thinkingLevel: 'minimal' };
   } else if (model.startsWith('gemini-2.5')) {
@@ -98,7 +96,6 @@ async function handleScreenshot(event, env) {
   if (!/^image\/(png|jpeg|jpg|webp|gif)$/i.test(mimeType)) return handleScreenshot_json(400, { error: 'Upload a PNG, JPG, or WEBP screenshot.' });
   if (!data || data.length > 6_000_000) return handleScreenshot_json(400, { error: 'That screenshot is missing or too large.' });
 
-  // Streamlined attempt plan: main model with schema, then immediately try fallback model.
   const attempts = [
     { model: MODEL, schema: true },
     ...FALLBACK_MODELS.map((model) => ({ model, schema: true })),
@@ -175,7 +172,6 @@ async function handleScreenshot(event, env) {
   return handleScreenshot_json(out.status, out.body);
 }
 
-// Parse JSON that may be wrapped in code fences or surrounded by prose.
 function parseLooseJson(text) {
   const cleaned = String(text).replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
   try { return JSON.parse(cleaned); } catch {}
@@ -391,6 +387,7 @@ function handleScreenshot_cors() {
 function handleScreenshot_json(statusCode, body) {
   return { statusCode, headers: { ...handleScreenshot_cors(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
 }
+
 const SPORT = 'americanfootball_nfl';
 const BASE = 'https://api.the-odds-api.com/v4';
 const CACHE_MS = 30 * 60 * 1000;
@@ -406,6 +403,20 @@ const TEAMS = {
   NYG: 'New York Giants', NYJ: 'New York Jets', PHI: 'Philadelphia Eagles', PIT: 'Pittsburgh Steelers',
   SF: 'San Francisco 49ers', SEA: 'Seattle Seahawks', TB: 'Tampa Bay Buccaneers', TEN: 'Tennessee Titans',
   WAS: 'Washington Commanders', WSH: 'Washington Commanders',
+};
+
+const PLAYER_NAME_ALIASES = {
+  gabedavis: 'gabrieldavis',
+  camward: 'cameronward',
+  hollywoodbrown: 'marquisebrown',
+  chigokonkwo: 'chigoziemokonkwo',
+  tjhockenson: 'tjhockenson',
+  kenwalker: 'kennethwalker',
+  joshpalmer: 'joshuapalmer',
+  deandrehopkins: 'deandrehopkins',
+  bamknight: 'zonovanknight',
+  tankdell: 'nathanieldell',
+  mikedavis: 'mikedavis',
 };
 
 async function handleOdds(event, env) {
@@ -439,71 +450,8 @@ async function handleOdds(event, env) {
   });
 
   const markets = handleOdds_marketsFor(players);
-  const bookmakerParam = book && book !== 'best' ? `&bookmakers=${encodeURIComponent(book)}` : '&regions=us';
-  const boards = [];
-  for (const ev of relevant.slice(0, 8)) {
-    const url = `${BASE}/sports/${SPORT}/events/${ev.id}/odds?${bookmakerParam.replace(/^&/, '')}&markets=${markets.join(',')}&oddsFormat=american&apiKey=${encodeURIComponent(apiKey)}`;
-    const res = await fetch(url);
-    quota = handleOdds_quotaFrom(res) || quota;
-    if (!res.ok) continue;
-    boards.push(await res.json());
-  }
-
-  const props = {};
-  for (const player of players) props[player.id] = handleOdds_propsForPlayer(player, boards, book);
-
-  const payload = { props, quota, eventsChecked: relevant.length };
-  cache.set(cacheKey, { at: Date.now(), payload });
-  return handleOdds_json(200, payload);
-};
-
-function handleOdds_marketsFor(players) {
-  const set = new Set(['player_anytime_td']);
-  for (const p of players) {
-    const pos = String(p.pos || '').toUpperCase();
-    if (pos === 'QB') { set.add('player_pass_yds'); set.add('player_pass_yds_alternate'); }
-    else if (pos === 'RB') { set.add('player_rush_yds'); set.add('player_rush_yds_alternate'); set.add('player_reception_yds'); }
-    else { set.add('player_reception_yds'); set.add('player_reception_yds_alternate'); }
-  }
-  return [...set];
-}
-
-function handleOdds_propsForPlayer(player, boards, book) {
-  const name = handleOdds_norm(player.name);
-  const pos = String(player.pos || '').toUpperCase();
-  const found = [];
-  for (const board of boards) {
-    for (const bm of board.bookmakers || []) {
-      for (const market of bm.markets || []) {
-        for (const outcome of market.outcomes || []) {
-          const who = handleOdds_norm(outcome.description || outcome.name);
-          if (who !== name) continue;
-          found.push({ book: bm.title || bm.key, key: bm.key, market: market.key, outcome });
-        }
-      }
-    }
-  }
-  const pick = (pred) => {
-    const matches = found.filter(pred);
-    if (!matches.length) return null;
-    if (book && book !== 'best') return matches[0];
-    return matches.sort((a, b) => Number(b.outcome.price) - Number(a.outcome.price))[0];
-  };
-
-  const td = pick((row) => row.market === 'player_anytime_td' && /^yes$/i.test(row.outcome.name));
-  const yardMarket = pos === 'QB' ? 'player_pass_yds' : pos === 'RB' ? 'player_rush_yds' : 'player_reception_yds';
-  const altMarket = pos === 'QB' ? 'player_pass_yds_alternate' : pos === 'RB' ? 'player_rush_yds_alternate' : 'player_reception_yds_alternate';
-  const yardLabel = pos === 'QB' ? 'Pass Yds' : pos === 'RB' ? 'Rush Yds' : 'Rec Yds';
-  const over = pick((row) => row.market === yardMarket && /^over$/i.test(row.outcome.name));
-  const alts = found.filter((row) => row.market === altMarket && (/^over$/i.test(row.outcome.name) || /^yes$/i.test(row.outcome.name)));
-  const alt = alts.sort((a, b) => Number(b.outcome.point || 0) - Number(a.outcome.point || 0)).find((row) => !over || Number(row.outcome.point) > Number(over.outcome.point)) || alts[0];
-
-  const legs = [];
-  if (td) legs.push(handleOdds_leg(player, 'td', 'Anytime TD', `${player.name} Anytime TD`, '0.5', td));
-  if (over) legs.push(handleOdds_leg(player, 'yds', yardLabel, `${player.name} Over ${over.outcome.point} ${yardLabel}`, String(over.outcome.point), over));
-  if (alt) {
-    const point = alt.outcome.point;
-    legs.push(handleOdds_leg(player, 'alt', `Alt ${yardLabel}`, `${player.name} ${point}+ ${yardLabel}`, `${point}+`, alt));
+  const bookmakerParam = book && book !== 'best' ? `&bookmakers=${encodeURIComponent(book)}` : '&regions=us'; const boards = []; for (const ev of relevant.slice(0, 8)) { const url = `${BASE}/sports/${SPORT}/events/${ev.id}/odds?${bookmakerParam.replace(/^&/, '')}&markets=${markets.join(',')}&oddsFormat=american&apiKey=${encodeURIComponent(apiKey)}`; const res = await fetch(url); quota = handleOdds_quotaFrom(res) \vert{}\vert{} quota; if (!res.ok) continue; boards.push(await res.json()); }  const props = {}; for (const player of players) props[player.id] = handleOdds_propsForPlayer(player, boards, book);  const payload = { props, quota, eventsChecked: relevant.length }; cache.set(cacheKey, { at: Date.now(), payload }); return handleOdds_json(200, payload); }  function handleOdds_marketsFor(players) { const set = new Set(['player_anytime_td']); for (const p of players) { const pos = String(p.pos \vert{}\vert{} '').toUpperCase(); if (pos === 'QB') { set.add('player_pass_yds'); set.add('player_pass_yds_alternate'); } else if (pos === 'RB') { set.add('player_rush_yds'); set.add('player_rush_yds_alternate'); set.add('player_reception_yds'); } else { set.add('player_reception_yds'); set.add('player_reception_yds_alternate'); } } return [...set]; }  function handleOdds_propsForPlayer(player, boards, book) { const name = handleOdds_norm(player.name); const pos = String(player.pos \vert{}\vert{} '').toUpperCase(); const found = []; for (const board of boards) { for (const bm of board.bookmakers \vert{}\vert{} []) { for (const market of bm.markets \vert{}\vert{} []) { for (const outcome of market.outcomes \vert{}\vert{} []) { const who = handleOdds_norm(outcome.description \vert{}\vert{} outcome.name); if (who !== name) continue; found.push({ book: bm.title \vert{}\vert{} bm.key, key: bm.key, market: market.key, outcome }); } } } } const pick = (pred) => { const matches = found.filter(pred); if (!matches.length) return null; if (book && book !== 'best') return matches[0]; return matches.sort((a, b) => Number(b.outcome.price) - Number(a.outcome.price))[0]; };  const td = pick((row) => row.market === 'player_anytime_td' && /^yes$/i.test(row.outcome.name)); const yardMarket = pos === 'QB' ? 'player_pass_yds' : pos === 'RB' ? 'player_rush_yds' : 'player_reception_yds'; const altMarket = pos === 'QB' ? 'player_pass_yds_alternate' : pos === 'RB' ? 'player_rush_yds_alternate' : 'player_reception_yds_alternate'; const yardLabel = pos === 'QB' ? 'Pass Yds' : pos === 'RB' ? 'Rush Yds' : 'Rec Yds'; const over = pick((row) => row.market === yardMarket && /^over$/i.test(row.outcome.name)); const alts = found.filter((row) => row.market === altMarket && (/^over$/i.test(row.outcome.name) \vert{}\vert{} /^yes$/i.test(row.outcome.name))); const alt = alts.sort((a, b) => Number(b.outcome.point \vert{}\vert{} 0) - Number(a.outcome.point \vert{}\vert{} 0)).find((row) => !over \vert{}\vert{} Number(row.outcome.point) > Number(over.outcome.point)) \vert{}\vert{} alts[0];  const legs = []; if (td) legs.push(handleOdds_leg(player, 'td', 'Anytime TD', `${player.name} Anytime TD`, '0.5', td));
+  if (over) legs.push(handleOdds_leg(player, 'yds', yardLabel, `${player.name} Over${over.outcome.point} ${yardLabel}`, String(over.outcome.point), over)); if (alt) { const point = alt.outcome.point; legs.push(handleOdds_leg(player, 'alt', `Alt ${yardLabel}`, `${player.name}${point}+ ${yardLabel}`, `${point}+`, alt));
   }
   return legs;
 }
@@ -522,42 +470,22 @@ function handleOdds_leg(player, suffix, market, label, line, row) {
   };
 }
 
-const PLAYER_NAME_ALIASES = {
-  gabedavis: 'gabrieldavis',
-  camward: 'cameronward',
-  hollywoodbrown: 'marquisebrown',
-  chigokonkwo: 'chigoziemokonkwo',
-  tjhockenson: 'tjockenson',
-  kenwalker: 'kennethwalker',
-  joshpalmer: 'joshuapalmer',
-  deandrehopkins: 'deandrehopkins',
-  bamknight: 'zonovanknight',
-  tankdell: 'nathanieldell',
-  mikedavis: 'mikedavis',
-};
-
 function handleOdds_norm(value) {
   let clean = String(value || '')
-    // 1. Convert accented letters (e.g. é -> e)
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    // 2. Lowercase and turn curly/straight apostrophes and hyphens into nothing or spaces
     .toLowerCase()
     .replace(/[\u2018\u2019'`]/g, '')
     .replace(/[-]/g, ' ')
-    // 3. Remove periods (A.J. -> AJ, D.J. -> DJ) and extra symbols
     .replace(/[^a-z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 
-  // 4. Strip common name suffixes at the end (jr, sr, ii, iii, iv, v)
   clean = clean.replace(/\b(jr|sr|ii|iii|iv|v)\b$/g, '').trim();
-
-  // 5. Collapse spaces and check common nickname/spelling aliases
   const compact = clean.replace(/\s+/g, '');
   return PLAYER_NAME_ALIASES[compact] || compact;
 }
-}
+
 function handleOdds_quotaFrom(res) {
   const remaining = res.headers.get('x-requests-remaining');
   const used = res.headers.get('x-requests-used');
